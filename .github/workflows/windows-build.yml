@@ -2,7 +2,7 @@ name: LxH Notch Windows Build
 
 on:
   push:
-    branches: [feature/study-tab, main]
+    branches: [feature/study-tab, main, work/ci-build-fix]
     paths:
       - 'source/archive-parts/**'
       - '.github/workflows/windows-build.yml'
@@ -53,6 +53,16 @@ jobs:
       - name: Build
         shell: pwsh
         run: dotnet build "$env:PROJECT_PATH" -c Release --no-restore
+
+      # Keep a diagnosable copy even when a later build step fails.
+      - name: Upload extracted source for diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LxH-Notch-Extracted-Source
+          path: ${{ env.SOURCE_ROOT }}/LxH-Notch/**
+          if-no-files-found: error
+          retention-days: 3
 
       - name: Publish Windows x64
         shell: pwsh
