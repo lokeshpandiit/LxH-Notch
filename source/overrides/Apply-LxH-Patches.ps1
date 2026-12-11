@@ -98,6 +98,41 @@ $closingBefore = '          </Grid>' + $newline + '          </Grid>' + $newline
 $closingAfter = '          </Grid>' + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3"'
 Replace-ExactlyOnce -Path $xamlPath -Old $closingBefore -New $closingAfter -Description 'XAML page closing after Study page move'
 
+
+# Add a narrow, reversible IPC hook to the Study engine so the Notch can invoke the
+# existing tray commands. The original script is backed up during Prepare Study.
+$studyScriptPath = Join-Path $project 'StudyEngine/study_mode.pyw'
+$studyBridgePath = Join-Path $project 'StudyEngine/study_control_bridge.py'
+if (-not (Test-Path -LiteralPath $studyBridgePath)) {
+    throw "The Study control bridge helper is missing: $studyBridgePath"
+}
+$studyScriptContent = [IO.File]::ReadAllText($studyScriptPath)
+if (-not $studyScriptContent.Contains('# LxH NOTCH STUDY CONTROL BRIDGE')) {
+    $studyBridgeHook = @'
+# LxH NOTCH STUDY CONTROL BRIDGE
+# Additive integration only: every action calls the original Study Mode function.
+try:
+    from study_control_bridge import start_study_control_bridge
+    start_study_control_bridge(app, {
+        'start_study': start_study_from_tray,
+        'quick_study': lambda: quick_study_duration_dialog(app),
+        'show_timer': show_window,
+        'hide_timer': hide_window,
+        'today_tasks': show_tasks_window,
+        'edit_tasks': show_edit_tasks,
+        'study_records': show_records,
+        'settings': open_settings,
+        'reset_today': reset_today,
+        'exit_today': tray_exit,
+    }, _startup_log)
+except Exception as _lxh_bridge_error:
+    _startup_log('NOTCH CONTROL BRIDGE ERROR: ' + repr(_lxh_bridge_error))
+# END LxH NOTCH STUDY CONTROL BRIDGE
+'@
+    Replace-ExactlyOnce -Path $studyScriptPath -Old 'app.mainloop()' -New ($studyBridgeHook + [Environment]::NewLine + 'app.mainloop()') -Description 'Study tray command bridge hook'
+}
+
+
 # Keep the generated integrated-source artifact's documentation in sync with the repository.
 $docs = Join-Path $PSScriptRoot 'docs'
 Copy-Item -LiteralPath (Join-Path $docs 'README.md') -Destination (Join-Path $SourceRoot 'LxH-Notch/README.md') -Force
