@@ -57,7 +57,7 @@ $newLauncher = @'
             WorkingDirectory = RootDirectory,
             UseShellExecute = true,
             Verb = "runas",
-            Arguments = $"\\"{watchdog}\\"",
+            Arguments = '"' + watchdog + '"',
             WindowStyle = ProcessWindowStyle.Hidden
         };
         using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");
