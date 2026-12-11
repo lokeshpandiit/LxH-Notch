@@ -12,6 +12,7 @@ LxH Notch is an original C# / WPF desktop productivity hub. Its compact top-cent
 - Basic CPU, RAM, battery and network status.
 - Optional local foreground-app screen-time tracking. It stores process names and seconds only, skips the Notch and common Windows shell/lock processes, keeps 30 days and can be cleared from Settings.
 - Native Windows notification-area icon: show/hide, start Focus and exit commands.
+- Browser-aware overlay: the Notch automatically hides while Brave, Chrome, Edge, Opera or Firefox is the foreground app, then returns without stealing focus; this can be disabled in Settings.
 
 The Study tab launches the original Python engine as a separate companion process. Its timer, blocker, watchdog, Parent Break, shortcuts, tasks, password-protected exit and daily records remain owned by the Python Study engine.
 
