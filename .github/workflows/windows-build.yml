@@ -22,7 +22,7 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
 
       - name: Assemble and verify source archive
         shell: pwsh
@@ -71,7 +71,70 @@ jobs:
         shell: pwsh
         run: dotnet build "$env:PROJECT_PATH" -c Release --no-restore
 
-      # Keep a diagnosable copy even when a later build step fails.
+      - name: Publish self-contained single-file Windows x64 app
+        shell: pwsh
+        run: |
+          $publish = Join-Path $env:RUNNER_TEMP 'LxH-publish'
+          dotnet publish "$env:PROJECT_PATH" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $publish
+          if ($LASTEXITCODE -ne 0) { throw 'Self-contained publish failed.' }
+          $appExe = Join-Path $publish 'LxH.Notch.exe'
+          if (-not (Test-Path -LiteralPath $appExe)) { throw 'Self-contained app executable is missing.' }
+          if ((Get-Item -LiteralPath $appExe).Length -lt 25000000) { throw 'Published executable is unexpectedly small; verify self-contained runtime bundling.' }
+          $required = @('study_mode.pyw','blocker.py','watchdog.pyw','watchdog.vbs','requirements.txt')
+          foreach ($file in $required) {
+            if (-not (Test-Path -LiteralPath (Join-Path $publish "StudyEngine/$file"))) { throw "Missing bundled Study engine file: $file" }
+          }
+          "PUBLISH_DIR=$publish" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+          )
+          $iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $iscc = Get-ChildItem -Path $env:ProgramFiles,$env:ProgramFiles(x86) -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName -First 1
+          }
+          if (-not $iscc) { throw 'Inno Setup compiler (ISCC.exe) was not found after installation.' }
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build single-file setup installer
+        shell: pwsh
+        run: |
+          $env:LXH_PUBLISH_DIR = $env:PUBLISH_DIR
+          $installerDir = Join-Path $env:RUNNER_TEMP 'LxH-installer'
+          New-Item -ItemType Directory -Path $installerDir -Force | Out-Null
+          $installerScript = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/installer/LxH-Notch.iss'
+          & $env:ISCC_PATH "/O$installerDir" "$installerScript"
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
+          $setup = Join-Path $installerDir 'LxH-Notch-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup)) { throw 'LxH Notch Setup executable was not produced.' }
+          "INSTALLER_DIR=$installerDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $portable = Join-Path $env:RUNNER_TEMP 'LxH-Notch-Portable-x64.zip'
+          Compress-Archive -Path (Join-Path $env:PUBLISH_DIR '*') -DestinationPath $portable -CompressionLevel Optimal -Force
+          "PORTABLE_ZIP=$portable" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Smoke-test per-user install and uninstall
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:INSTALLER_DIR 'LxH-Notch-Setup-x64.exe'
+          $testInstall = Join-Path $env:RUNNER_TEMP 'LxH-Notch-Install-SmokeTest'
+          $installArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $testInstall))
+          $install = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Installer smoke test failed with exit code $($install.ExitCode)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe'))) { throw 'Installed app executable was not found.' }
+          if (-not (Test-Path -LiteralPath (Join-Path $testInstall 'StudyEngine/study_mode.pyw'))) { throw 'Installed Study engine files were not found.' }
+          $uninstaller = Get-ChildItem -LiteralPath $testInstall -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Uninstaller was not created.' }
+          $remove = Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "Uninstall smoke test failed with exit code $($remove.ExitCode)." }
+          if (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe')) { throw 'Uninstall left the main app executable behind.' }
+
       - name: Upload extracted source for diagnostics
         if: always()
         uses: actions/upload-artifact@v4
@@ -85,24 +148,30 @@ jobs:
           if-no-files-found: error
           retention-days: 3
 
-      - name: Publish Windows x64
-        shell: pwsh
-        run: |
-          $publish = Join-Path $env:RUNNER_TEMP 'LxH-publish'
-          dotnet publish "$env:PROJECT_PATH" -c Release -r win-x64 --self-contained false -o $publish
-          "PUBLISH_DIR=$publish" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LxH-Notch-Setup-x64
+          path: ${{ env.INSTALLER_DIR }}/LxH-Notch-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LxH-Notch-Windows-x64
-          path: ${{ env.PUBLISH_DIR }}/**
+          name: LxH-Notch-Windows-x64-Portable
+          path: ${{ env.PORTABLE_ZIP }}
+          if-no-files-found: error
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
           name: LxH-Notch-Study-Integrated-Source
           path: ${{ env.SOURCE_ARCHIVE }}
+          if-no-files-found: error
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
           name: LxH-Notch-Original-Engine-Bundle
           path: ${{ env.ORIGINAL_SOURCE_ARCHIVE }}
+          if-no-files-found: error
+          retention-days: 14
