@@ -21,6 +21,13 @@
 - [x] Fix the C# Study watchdog launch compile error
 - [ ] Windows end-to-end tests for UAC, hosts-file blocking/restoration, watchdog recovery, F8-F11 and Ctrl+Shift shortcuts, Parent Break, tasks and password exit
 
+## Packaging and delivery
+- [x] Upgrade WPF project to .NET 10 LTS
+- [x] Self-contained single-file Windows x64 app (no separately installed .NET runtime)
+- [x] Single-executable per-user installer with Start menu shortcut, optional desktop shortcut and uninstaller
+- [x] CI smoke-test the install and uninstall paths
+- [ ] Manual Windows 11 in-place upgrade and user-data preservation test
+
 ## Remaining Notch integrations
 - [ ] Windows Media Session controls, album artwork and visualizer
 - [ ] Calendar events, reminders and provider sync
@@ -28,9 +35,9 @@
 - [ ] Detailed screen-time history, per-app charts and export
 - [ ] Disk usage and detailed network throughput
 - [ ] QR phone transfer and file converters
-- [ ] Full startup/settings UI and installer/upgrade/uninstall
+- [ ] Full startup/settings UI
 - [ ] Accessibility, performance, multi-monitor and DPI testing
 
 ## Validation notes
 
-The Windows CI build verifies the pinned source archive, applies the override layer, checks the original bundled Python scripts, builds the WPF project and publishes a Windows x64 artifact. Actual Study Mode blocking, tray UX, UAC prompts, Windows shortcuts and recovery behavior must still be tested on a Windows 11 PC.
+Windows CI verifies the pinned source archive, applies the maintained overlay, checks the original bundled Python scripts, builds on .NET 10, publishes the self-contained x64 app, compiles the installer, and installs/uninstalls it silently in a smoke test. Actual Study Mode blocking, tray UX, UAC prompts, Windows shortcuts and recovery behavior must still be tested on a Windows 11 PC.
