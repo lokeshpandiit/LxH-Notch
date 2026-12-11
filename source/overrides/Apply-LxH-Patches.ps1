@@ -29,6 +29,17 @@ function Replace-ExactlyOnce {
     [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
 }
 
+function Replace-RegexExactlyOnce {
+    param([string] $Path, [string] $Pattern, [string] $Replacement, [string] $Description)
+    $content = [IO.File]::ReadAllText($Path)
+    $count = ([regex]::Matches($content, $Pattern)).Count
+    if ($count -ne 1) {
+        throw "Expected one regex match for '$Description' in '$Path'; found $count. Source baseline may have changed."
+    }
+    $content = [regex]::Replace($content, $Pattern, [System.Text.RegularExpressions.MatchEvaluator]{ param($match) $Replacement }, 1)
+    [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
+}
+
 # Upgrade the WPF app to the latest supported LTS target. The immutable source archive stays pinned.
 $projectFile = Join-Path $project 'LxH.Notch.csproj'
 Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</TargetFramework>' -New '<TargetFramework>net10.0-windows</TargetFramework>' -Description '.NET 10 LTS target framework'
@@ -39,18 +50,8 @@ Replace-ExactlyOnce -Path $studyService -Old '        Process.Start(start) ?? th
 
 # The Study companion changes the Windows hosts file, so launch only its watchdog elevated.
 # The Notch shell remains asInvoker; Windows will display the standard UAC consent prompt.
-$oldLauncher = @'
-        var start = new ProcessStartInfo
-        {
-            FileName = wscript,
-            WorkingDirectory = RootDirectory,
-            UseShellExecute = false,
-            CreateNoWindow = true
-        };
-        start.ArgumentList.Add(watchdog);
-        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");
-'@
-$newLauncher = @'
+$launcherPattern = '(?s)        var start = new ProcessStartInfo\s*\{\s*FileName = wscript,\s*WorkingDirectory = RootDirectory,\s*UseShellExecute = false,\s*CreateNoWindow = true\s*\};\s*start\.ArgumentList\.Add\(watchdog\);'
+$launcherReplacement = @'
         var start = new ProcessStartInfo
         {
             FileName = wscript,
@@ -60,9 +61,8 @@ $newLauncher = @'
             Arguments = '"' + watchdog + '"',
             WindowStyle = ProcessWindowStyle.Hidden
         };
-        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");
 '@
-Replace-ExactlyOnce -Path $studyService -Old $oldLauncher -New $newLauncher -Description 'Elevated Study watchdog launch with UAC consent'
+Replace-RegexExactlyOnce -Path $studyService -Pattern $launcherPattern -Replacement $launcherReplacement -Description 'Elevated Study watchdog launch with UAC consent'
 
 # Remove the duplicate namespace import from the original code-behind.
 $windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
