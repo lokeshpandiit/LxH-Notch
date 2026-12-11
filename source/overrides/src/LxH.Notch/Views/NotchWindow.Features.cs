@@ -24,6 +24,7 @@ public partial class NotchWindow
             Closed += (_, _) =>
             {
                 _screenTimeFeatureTimer.Stop();
+                _browserAutoHideTimer.Stop();
                 _screenTimeFeature.Flush();
                 _trayFeature?.Dispose();
             };
@@ -45,6 +46,7 @@ public partial class NotchWindow
         _screenTimeFeatureTimer.Tick += (_, _) => CaptureScreenTimeFeature();
         _featuresInitializing = false;
         ConfigureScreenTimeFeature();
+        ConfigureBrowserAutoHideFeature();
     }
 
     protected override void OnClosing(CancelEventArgs e)
