@@ -29,6 +29,10 @@ function Replace-ExactlyOnce {
     [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
 }
 
+# Upgrade the WPF app to the latest supported LTS target. The immutable source archive stays pinned.
+$projectFile = Join-Path $project 'LxH.Notch.csproj'
+Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</TargetFramework>' -New '<TargetFramework>net10.0-windows</TargetFramework>' -Description '.NET 10 LTS target framework'
+
 # Compile fix: C# does not permit a null-coalescing expression as a bare statement.
 $studyService = Join-Path $project 'Services/StudyModeService.cs'
 Replace-ExactlyOnce -Path $studyService -Old '        Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -New '        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -Description 'Study watchdog Process.Start compile fix'
@@ -67,5 +71,10 @@ Replace-ExactlyOnce -Path $xamlPath -Old $closingBefore -New $closingAfter -Desc
 $docs = Join-Path $PSScriptRoot 'docs'
 Copy-Item -LiteralPath (Join-Path $docs 'README.md') -Destination (Join-Path $SourceRoot 'LxH-Notch/README.md') -Force
 Copy-Item -LiteralPath (Join-Path $docs 'ROADMAP.md') -Destination (Join-Path $SourceRoot 'LxH-Notch/ROADMAP.md') -Force
+
+# Include the repeatable Windows installer recipe with the integrated source package.
+$packaging = Join-Path $SourceRoot 'LxH-Notch/Packaging'
+New-Item -ItemType Directory -Path $packaging -Force | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'installer/LxH-Notch.iss') -Destination (Join-Path $packaging 'LxH-Notch.iss') -Force
 
 Write-Output 'LxH Notch maintained source overlay applied successfully.'
