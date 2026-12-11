@@ -37,6 +37,33 @@ Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</Ta
 $studyService = Join-Path $project 'Services/StudyModeService.cs'
 Replace-ExactlyOnce -Path $studyService -Old '        Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -New '        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -Description 'Study watchdog Process.Start compile fix'
 
+# The Study companion changes the Windows hosts file, so launch only its watchdog elevated.
+# The Notch shell remains asInvoker; Windows will display the standard UAC consent prompt.
+$oldLauncher = @'
+        var start = new ProcessStartInfo
+        {
+            FileName = wscript,
+            WorkingDirectory = RootDirectory,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        start.ArgumentList.Add(watchdog);
+        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");
+'@
+$newLauncher = @'
+        var start = new ProcessStartInfo
+        {
+            FileName = wscript,
+            WorkingDirectory = RootDirectory,
+            UseShellExecute = true,
+            Verb = "runas",
+            Arguments = $"\\"{watchdog}\\"",
+            WindowStyle = ProcessWindowStyle.Hidden
+        };
+        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");
+'@
+Replace-ExactlyOnce -Path $studyService -Old $oldLauncher -New $newLauncher -Description 'Elevated Study watchdog launch with UAC consent'
+
 # Remove the duplicate namespace import from the original code-behind.
 $windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
 $lines = [IO.File]::ReadAllLines($windowCode)
