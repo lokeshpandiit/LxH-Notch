@@ -12,6 +12,7 @@ LxH Notch is an original C# / WPF desktop productivity hub. Its compact top-cent
 - Basic CPU, RAM, battery and network status.
 - Optional local foreground-app screen-time tracking. It stores process names and seconds only, skips the Notch and common Windows shell/lock processes, keeps 30 days and can be cleared from Settings.
 - Native Windows notification-area icon: show/hide, start Focus and exit commands.
+- Browser-aware overlay: the Notch automatically hides while Brave, Chrome, Edge, Opera or Firefox is the foreground app, then returns without stealing focus; this can be disabled in Settings.
 
 The Study tab launches the original Python engine as a separate companion process. Its timer, blocker, watchdog, Parent Break, shortcuts, tasks, password-protected exit and daily records remain owned by the Python Study engine.
 
@@ -21,6 +22,8 @@ The Study tab launches the original Python engine as a separate companion proces
 - Windows x64 publishing is **self-contained and single-file**: the .NET runtime is bundled into LxH.Notch.exe, so users do not need to install .NET separately.
 - Inno Setup creates one per-user installer: LxH-Notch-Setup-x64.exe. It installs the app and its StudyEngine files, adds a Start menu shortcut, offers an optional desktop shortcut, and includes an uninstaller.
 - Reinstalling the same AppId updates the app in place. User data is stored outside the program install directory and is not removed by uninstall.
+
+When Study Mode is launched from the Notch, Windows requests Administrator consent for its companion watchdog because hosts-file blocking and cleanup require elevated rights. Only the Study companion is elevated; the Notch shell itself stays asInvoker. If consent is denied, Study Mode does not start with hosts-file blocking.
 
 The Notch shell itself does not need a separately installed .NET runtime. **First-time Study Mode preparation is a separate component**: when no existing C:\LxH_One_SlatePro engine is detected, it still requires Python 3.10+ and internet access to create its private virtual environment and install the Study engine's Python packages.
 
