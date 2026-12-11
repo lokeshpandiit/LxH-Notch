@@ -1,0 +1,19 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.log
+
+# Private Study Mode user data: never commit local config or personal records.
+**/StudyEngine/config.json
+**/StudyEngine/tasks.json
+**/StudyEngine/timer_state.json
+**/StudyEngine/daily_study_record.json
+**/StudyEngine/daily_study_history.txt
+**/StudyEngine/python_path.txt
+**/StudyEngine/clean_exit.json
+**/StudyEngine/exit_today.json
+**/StudyEngine/passive_after_completion.json
+**/StudyEngine/*.signal
+**/StudyEngine/.venv/
