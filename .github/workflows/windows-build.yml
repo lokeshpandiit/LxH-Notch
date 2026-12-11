@@ -55,7 +55,7 @@ jobs:
         shell: pwsh
         run: |
           $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
-          python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw')
+          python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw') (Join-Path $study 'study_control_bridge.py')
 
       - name: Remove Python validation bytecode from release tree
         shell: pwsh
