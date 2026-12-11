@@ -11,6 +11,7 @@
 - [x] Correct Study page sibling layout (not nested under Settings)
 - [x] Native Windows notification-area icon: show, hide, start Focus, exit
 - [x] Opt-in local foreground-process screen-time capture (process names + seconds, 30-day retention)
+- [x] Auto-hide the floating Notch over supported browser windows to keep tab controls clickable
 
 ## Study integration
 - [x] Separate Study tab and companion-process launcher
