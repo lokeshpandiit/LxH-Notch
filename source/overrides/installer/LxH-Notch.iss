@@ -1,5 +1,5 @@
 #define AppName "LxH Notch"
-#define AppVersion "0.1.0"
+#define AppVersion "0.2.0"
 #define AppPublisher "LxH"
 #define AppExeName "LxH.Notch.exe"
 #define PublishDir GetEnv("LXH_PUBLISH_DIR")
@@ -31,7 +31,7 @@ CloseApplications=yes
 RestartApplications=no
 SetupLogging=yes
 Uninstallable=yes
-VersionInfoVersion=0.1.0.0
+VersionInfoVersion=0.2.0.0
 VersionInfoCompany={#AppPublisher}
 VersionInfoDescription={#AppName} Windows installer
 VersionInfoProductName={#AppName}
