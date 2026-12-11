@@ -57,6 +57,12 @@ jobs:
           $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
           python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw')
 
+      - name: Remove Python validation bytecode from release tree
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path $env:SOURCE_ROOT -Directory -Filter '__pycache__' -Recurse |
+            Remove-Item -Recurse -Force
+
       - name: Restore
         shell: pwsh
         run: dotnet restore "$env:PROJECT_PATH"
