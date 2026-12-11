@@ -1,0 +1,71 @@
+param(
+    [Parameter(Mandatory = $true)]
+    [string] $SourceRoot
+)
+
+$ErrorActionPreference = 'Stop'
+$project = Join-Path $SourceRoot 'LxH-Notch/src/LxH.Notch'
+if (-not (Test-Path -LiteralPath $project -PathType Container)) {
+    throw "Extracted LxH.Notch project folder was not found: $project"
+}
+
+# Copy maintained, readable source additions over the immutable baseline package.
+$overlay = Join-Path $PSScriptRoot 'src/LxH.Notch'
+foreach ($file in Get-ChildItem -LiteralPath $overlay -File -Recurse) {
+    $relative = $file.FullName.Substring($overlay.Length).TrimStart([IO.Path]::DirectorySeparatorChar, [IO.Path]::AltDirectorySeparatorChar)
+    $destination = Join-Path $project $relative
+    New-Item -ItemType Directory -Path (Split-Path -Parent $destination) -Force | Out-Null
+    Copy-Item -LiteralPath $file.FullName -Destination $destination -Force
+}
+
+function Replace-ExactlyOnce {
+    param([string] $Path, [string] $Old, [string] $New, [string] $Description)
+    $content = [IO.File]::ReadAllText($Path)
+    $count = ([regex]::Matches($content, [regex]::Escape($Old))).Count
+    if ($count -ne 1) {
+        throw "Expected one match for '$Description' in '$Path'; found $count. Source baseline may have changed."
+    }
+    $content = $content.Replace($Old, $New)
+    [IO.File]::WriteAllText($Path, $content, [Text.UTF8Encoding]::new($false))
+}
+
+# Compile fix: C# does not permit a null-coalescing expression as a bare statement.
+$studyService = Join-Path $project 'Services/StudyModeService.cs'
+Replace-ExactlyOnce -Path $studyService -Old '        Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -New '        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -Description 'Study watchdog Process.Start compile fix'
+
+# Remove the duplicate namespace import from the original code-behind.
+$windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+$lines = [IO.File]::ReadAllLines($windowCode)
+$seenServicesImport = $false
+$kept = [Collections.Generic.List[string]]::new()
+foreach ($line in $lines) {
+    if ($line.Trim() -eq 'using LxH.Notch.Services;') {
+        if ($seenServicesImport) { continue }
+        $seenServicesImport = $true
+    }
+    $kept.Add($line)
+}
+[IO.File]::WriteAllLines($windowCode, $kept, [Text.UTF8Encoding]::new($false))
+
+# Dashboard summary now reflects opt-in local screen-time data instead of a placeholder.
+$xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
+Replace-ExactlyOnce -Path $xamlPath -Old '<TextBlock Text="SCREEN TIME" Style="{StaticResource SmallLabel}"/><TextBlock Text="Not enabled" Foreground="#F3F4F8" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,0"/><TextBlock Text="Enable privacy controls in Settings" Style="{StaticResource SmallLabel}" Margin="0,4,0,0"/>' -New '<TextBlock Text="SCREEN TIME · TODAY" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="HomeScreenTimeValue" Text="Not enabled" Foreground="#F3F4F8" FontSize="20" FontWeight="SemiBold" Margin="0,4,0,0"/><TextBlock x:Name="HomeScreenTimeDetail" Text="Turn on local tracking in Settings" Style="{StaticResource SmallLabel}" Margin="0,4,0,0" TextWrapping="Wrap"/>' -Description 'Home screen-time dashboard controls'
+
+Replace-ExactlyOnce -Path $xamlPath -Old '<TextBlock Text="PRIVACY" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,8,0,7"/><CheckBox x:Name="ClipboardTrackingCheck" Content="Save clipboard history locally" Foreground="#E8EAF0" Checked="Settings_Changed" Unchecked="Settings_Changed"/><TextBlock Text="Clipboard capture is off by default. Saved content stays on this PC." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,3,0,5"/>' -New '<TextBlock Text="PRIVACY" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,8,0,7"/><CheckBox x:Name="ClipboardTrackingCheck" Content="Save clipboard history locally" Foreground="#E8EAF0" Checked="Settings_Changed" Unchecked="Settings_Changed"/><TextBlock Text="Clipboard capture is off by default. Saved content stays on this PC." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,3,0,5"/><CheckBox x:Name="ScreenTimeTrackingCheck" Content="Track foreground app usage locally" Foreground="#E8EAF0" Margin="0,6,0,0"/><TextBlock Text="Stores app names and usage seconds only. No window titles, keystrokes, screenshots or page content are collected." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,3,0,5"/><Button x:Name="ScreenTimeClearButton" Content="Clear screen-time history" HorizontalAlignment="Left" Margin="0,3,0,5"/>' -Description 'Screen-time privacy settings'
+
+# The original Study page was accidentally nested inside SettingsPage. Make the pages siblings.
+$newline = [string][char]10
+$beforePage = '</StackPanel></ScrollViewer>' + $newline + '          <Grid x:Name="StudyPage"'
+$afterPage = '</StackPanel></ScrollViewer>' + $newline + '          </Grid>' + $newline + '          <Grid x:Name="StudyPage"'
+Replace-ExactlyOnce -Path $xamlPath -Old $beforePage -New $afterPage -Description 'Study page separation from Settings page'
+
+$closingBefore = '          </Grid>' + $newline + '          </Grid>' + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3"'
+$closingAfter = '          </Grid>' + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3"'
+Replace-ExactlyOnce -Path $xamlPath -Old $closingBefore -New $closingAfter -Description 'XAML page closing after Study page move'
+
+# Keep the generated integrated-source artifact's documentation in sync with the repository.
+$docs = Join-Path $PSScriptRoot 'docs'
+Copy-Item -LiteralPath (Join-Path $docs 'README.md') -Destination (Join-Path $SourceRoot 'LxH-Notch/README.md') -Force
+Copy-Item -LiteralPath (Join-Path $docs 'ROADMAP.md') -Destination (Join-Path $SourceRoot 'LxH-Notch/ROADMAP.md') -Force
+
+Write-Output 'LxH Notch maintained source overlay applied successfully.'

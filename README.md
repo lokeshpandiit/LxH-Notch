@@ -1,58 +1,43 @@
 # LxH Notch — Windows 11
 
-LxH Notch is an original C# / WPF desktop productivity hub. The compact, top-centred OLED-dark pill expands on hover and includes theme-aware Living Eyes, rounded widget cards, and quick navigation.
-
-## Project layout
-
-This repository stores the reproducible source package as small base64 text chunks under `source/archive-parts/`. The Windows CI workflow joins the chunks, verifies the SHA-256, extracts the project, builds it, and publishes a Windows x64 build artifact.
-
-**Source archive SHA-256**
-
-`38a835b092a8304661320bfc81a65daae1073f49c58541c5b30d3cd8af717c72`
-
-## Study tab — isolated integration
-
-The Study option is a separate section in LxH Notch, but its original Python Study Mode engine runs as a companion process. The WPF app does not reimplement or replace the engine's timer, blocker, watchdog, Parent Break, F9/F10 shortcuts, tasks, password exit, or daily records.
-
-Compatibility safeguards:
-- The launcher prefers an existing stable installation at `C:\LxH_One_SlatePro`. When found, it launches that installation and does not rewrite its config, timer state, tasks, records, or startup settings.
-- If no existing installation is found, it installs only the supplied engine source under `%LOCALAPPDATA%\LxHNotch\StudyMode` and creates an isolated Python `.venv`.
-- Python packages are installed only inside that dedicated virtual environment; no global Python environment is modified.
-- Windows sign-in startup is optional and scoped to one current-user Run value, `LxHNotchStudyMode`.
-- Private config, password, timer state, task content, and personal study history are not committed.
-- Legacy installer/updater scripts are excluded because they contain broad commands that can terminate unrelated Python processes.
-
-The original `study_mode.pyw`, `blocker.py`, `watchdog.pyw`, and `watchdog.vbs` from the supplied archive are preserved byte-for-byte in the integrated source package.
+LxH Notch is an original C# / WPF desktop productivity hub. Its compact top-centred OLED-dark pill expands on hover and opens the Notch modules.
 
 ## Current implementation
 
-- Floating topmost notch; hover expansion and click toggle
-- Theme-aware Living Eyes with blink and customization controls
-- Home, Files, Clipboard, Focus, Notes, Settings, and Study tabs
-- Local settings and Notes
-- Opt-in local clipboard history
-- File Shelf drag-and-drop
-- Basic CPU, RAM, battery, and network cards
-- Isolated Study Mode companion launcher
+- Floating, topmost notch with hover expansion, click-to-toggle and draggable positioning.
+- Theme-aware Living Eyes with blink animation, pointer tracking and customization.
+- Home, Files, Clipboard, Focus, Notes, Settings and independent Study tabs.
+- Local Notes and drag-and-drop File Shelf.
+- Clipboard text/image history, off by default and stored locally.
+- Basic CPU, RAM, battery and network status.
+- Optional local foreground-app screen-time tracking. It stores process names and seconds only, skips the Notch and common Windows shell/lock processes, keeps 30 days and can be cleared from Settings.
+- Native Windows notification-area icon: show/hide, start Focus and exit commands.
 
-## Build on Windows 11
+The Study tab launches the original Python engine as a separate companion process. Its timer, blocker, watchdog, Parent Break, shortcuts, tasks, password-protected exit and daily records remain owned by the Python Study engine.
 
-Requirements: Windows 11 and the .NET 8 SDK with WPF support.
+## Source layout
 
-```powershell
-dotnet restore .\LxH-Notch\src\LxH.Notch\LxH.Notch.csproj
-dotnet build .\LxH-Notch\src\LxH.Notch\LxH.Notch.csproj -c Release
-dotnet run --project .\LxH-Notch\src\LxH.Notch\LxH.Notch.csproj
-```
+The baseline source archive is retained in source/archive-parts and checked against a pinned SHA-256 before build. Readable, maintained C# additions and safe patches are stored under source/overrides; Windows CI applies them after extraction. This keeps the original bundled Study engine files unchanged while allowing the Notch code to be reviewed and updated normally.
 
-The GitHub Actions workflow performs the archive integrity check, Python syntax check, .NET restore/build, and Windows x64 publish. The resulting ZIP/build artifact is available from the Actions run.
+## Study compatibility safeguards
 
-## Not yet implemented
+- The launcher prefers an existing stable installation at C:\LxH_One_SlatePro and leaves its config, timer state, tasks, records and startup settings untouched.
+- If no existing installation is found, it installs the bundled engine under the current user's LocalAppData folder and creates a dedicated Python virtual environment.
+- Python packages are installed only inside that virtual environment.
+- Startup integration is optional and scoped to the current user.
+- Private config, passwords, timer state, tasks and study history are not committed to this repository.
+- The original study_mode.pyw, blocker.py, watchdog.pyw and watchdog.vbs are not modified by the Notch overlay.
 
-Windows media-session integration and album art, Calendar provider sync, Weather provider, detailed app-by-app screen-time analytics, phone QR transfer, file converters, system tray, full startup/settings UI, installer, and multi-monitor/DPI polish remain on the roadmap. The UI does not fabricate live values for unfinished integrations.
+## Build and validation
+
+The GitHub Actions workflow verifies the original archive checksum, applies the maintained overlay, validates the bundled Study Python syntax, restores and builds the .NET 8 WPF project, then publishes Windows x64 and a composed integrated source ZIP. Actual tray interaction, media sessions, UAC, host-file blocking and watchdog recovery still require end-to-end testing on Windows 11.
+
+## Still in development
+
+Windows media-session controls, album art and visualizer; Calendar and reminders; Weather and location settings; a full screen-time history dashboard; disk and network throughput widgets; QR phone transfer; file converters; installer/upgrade/uninstall flow; and multi-monitor/DPI polishing.
 
 ## Privacy
 
-LxH Notch settings are stored under the current user's local application data. Clipboard capture is opt-in and local. The Study Mode engine's private data remains on the user's PC and is not part of this public repository.
+Clipboard and screen-time capture are opt-in. Screen-time data is local and contains no window titles, keystrokes, screenshots or page content. Study Mode private data remains on the user's PC.
 
-This is an original LxH implementation; it does not include proprietary Vayli source code, branding, or artwork.
+This is an original LxH implementation; it does not include proprietary Vayli source code, branding or artwork.

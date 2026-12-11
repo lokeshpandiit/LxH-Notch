@@ -5,10 +5,12 @@ on:
     branches: [feature/study-tab, main, work/ci-build-fix]
     paths:
       - 'source/archive-parts/**'
+      - 'source/overrides/**'
       - '.github/workflows/windows-build.yml'
   pull_request:
     paths:
       - 'source/archive-parts/**'
+      - 'source/overrides/**'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
@@ -36,9 +38,18 @@ jobs:
           }
           $root = Join-Path $env:RUNNER_TEMP 'lxh-source'
           Expand-Archive -Path $archive -DestinationPath $root -Force
-          "SOURCE_ARCHIVE=$archive" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORIGINAL_SOURCE_ARCHIVE=$archive" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SOURCE_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "PROJECT_PATH=$(Join-Path $root 'LxH-Notch/src/LxH.Notch/LxH.Notch.csproj')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Apply maintained source overlay
+        shell: pwsh
+        run: |
+          $patchScript = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/Apply-LxH-Patches.ps1'
+          & $patchScript -SourceRoot $env:SOURCE_ROOT
+          $composed = Join-Path $env:RUNNER_TEMP 'LxH_Notch_Integrated_Ready_Source.zip'
+          Compress-Archive -Path (Join-Path $env:SOURCE_ROOT 'LxH-Notch') -DestinationPath $composed -CompressionLevel Optimal -Force
+          "SOURCE_ARCHIVE=$composed" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
       - name: Validate bundled Study Python syntax
         shell: pwsh
@@ -60,7 +71,11 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: LxH-Notch-Extracted-Source
-          path: ${{ env.SOURCE_ROOT }}/LxH-Notch/**
+          path: |
+            ${{ env.SOURCE_ROOT }}/LxH-Notch/**
+            !${{ env.SOURCE_ROOT }}/LxH-Notch/**/obj/**
+            !${{ env.SOURCE_ROOT }}/LxH-Notch/**/bin/**
+            !${{ env.SOURCE_ROOT }}/LxH-Notch/**/__pycache__/**
           if-no-files-found: error
           retention-days: 3
 
@@ -80,3 +95,8 @@ jobs:
         with:
           name: LxH-Notch-Study-Integrated-Source
           path: ${{ env.SOURCE_ARCHIVE }}
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LxH-Notch-Original-Engine-Bundle
+          path: ${{ env.ORIGINAL_SOURCE_ARCHIVE }}
