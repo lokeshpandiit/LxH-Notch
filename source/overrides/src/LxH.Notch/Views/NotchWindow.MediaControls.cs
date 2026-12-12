@@ -12,8 +12,15 @@ public partial class NotchWindow
 {
     private readonly MediaSessionService _mediaService = new();
     private readonly DispatcherTimer _mediaRefreshTimer = new() { Interval = TimeSpan.FromSeconds(3) };
+    private readonly DispatcherTimer _musicUiTimer = new() { Interval = TimeSpan.FromMilliseconds(33) };
     private bool _mediaRefreshInProgress;
+    private bool _audioCaptureUnavailable;
     private AudioSpectrumService? _audioSpectrum;
+    private float[] _latestSpectrumLevels = new float[16];
+    private bool _isMusicPlaying;
+    private TimeSpan _currentMediaPosition;
+    private TimeSpan _currentMediaDuration;
+    private DateTimeOffset _mediaTimelineCapturedAt = DateTimeOffset.UtcNow;
 
     private void InitializeMediaControls()
     {
@@ -21,15 +28,16 @@ public partial class NotchWindow
         MediaVisualizerCheck.Checked += MediaVisualizerChanged;
         MediaVisualizerCheck.Unchecked += MediaVisualizerChanged;
         _audioSpectrum = new AudioSpectrumService();
-        _audioSpectrum.LevelsUpdated += levels => Dispatcher.BeginInvoke(new Action(() => ApplyVisualizerLevels(levels)));
+        _audioSpectrum.LevelsUpdated += levels => Interlocked.Exchange(ref _latestSpectrumLevels, levels);
         _audioSpectrum.StatusChanged += message => Dispatcher.BeginInvoke(new Action(() => MediaVisualizerStatusText.Text = message));
         VisualizerBarsPanel.Children.Clear();
         for (var i = 0; i < 16; i++)
             VisualizerBarsPanel.Children.Add(new Rectangle { Width = 6, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = new SolidColorBrush(Color.FromRgb(150, 178, 255)), VerticalAlignment = VerticalAlignment.Bottom });
         _mediaRefreshTimer.Tick += async (_, _) => await RefreshMediaSessionAsync();
+        _musicUiTimer.Tick += (_, _) => ApplyVisualizerLevels(Interlocked.Exchange(ref _latestSpectrumLevels, new float[16]));
         _mediaRefreshTimer.Start();
-        Closed += (_, _) => { _mediaRefreshTimer.Stop(); _audioSpectrum?.Dispose(); };
-        if (_settings.MediaVisualizerEnabled) StartVisualizer();
+        Closed += (_, _) => { _mediaRefreshTimer.Stop(); _musicUiTimer.Stop(); _audioSpectrum?.Dispose(); };
+        UpdateAudioCaptureState();
         _ = RefreshMediaSessionAsync();
     }
 
@@ -37,23 +45,36 @@ public partial class NotchWindow
     {
         _settings.MediaVisualizerEnabled = MediaVisualizerCheck.IsChecked == true;
         _storage.Save(_settings);
-        if (_settings.MediaVisualizerEnabled) StartVisualizer();
-        else _audioSpectrum?.Stop();
+        UpdateAudioCaptureState();
     }
 
-    private void StartVisualizer()
+    private void UpdateAudioCaptureState()
     {
+        var shouldCaptureAudio = _settings.MediaVisualizerEnabled || (_settings.MusicReactiveEyesEnabled && _isMusicPlaying);
+        var shouldRunUiTimer = shouldCaptureAudio || (_isMusicPlaying && _settings.AlwaysShowMusicIndicator);
+
+        if (shouldRunUiTimer) _musicUiTimer.Start();
+        else _musicUiTimer.Stop();
+
+        if (!shouldCaptureAudio)
+        {
+            _audioSpectrum?.Stop();
+            Interlocked.Exchange(ref _latestSpectrumLevels, new float[16]);
+            ApplyMusicEyeMotion(new float[16]);
+            return;
+        }
+
+        if (_audioCaptureUnavailable) return;
         try
         {
             _audioSpectrum?.Start();
-            MediaVisualizerStatusText.Text = "Listening to system output locally · nothing is recorded.";
+            MediaVisualizerStatusText.Text = "Music reaction active · audio is analysed in memory only.";
         }
         catch (Exception ex)
         {
-            _settings.MediaVisualizerEnabled = false;
-            MediaVisualizerCheck.IsChecked = false;
-            _storage.Save(_settings);
-            MediaVisualizerStatusText.Text = "Visualizer unavailable · " + ex.Message;
+            _audioCaptureUnavailable = true;
+            MediaVisualizerStatusText.Text = "Audio reaction unavailable · " + ex.Message;
+            ApplyMusicEyeMotion(new float[16]);
         }
     }
 
@@ -63,6 +84,8 @@ public partial class NotchWindow
         for (var i = 0; i < levels.Length; i++)
             if (VisualizerBarsPanel.Children[i] is Rectangle bar)
                 bar.Height = 4 + Math.Clamp(levels[i], 0, 1) * 42;
+        ApplyMusicEyeMotion(levels);
+        UpdateMusicProgressLine();
     }
 
     private async Task RefreshMediaSessionAsync()
@@ -74,6 +97,12 @@ public partial class NotchWindow
             var snapshot = await _mediaService.GetCurrentAsync();
             if (snapshot is null)
             {
+                _isMusicPlaying = false;
+                _currentMediaPosition = TimeSpan.Zero;
+                _currentMediaDuration = TimeSpan.Zero;
+                _mediaTimelineCapturedAt = DateTimeOffset.UtcNow;
+                UpdateCompactRightInfoVisibility();
+                UpdateAudioCaptureState();
                 MediaTitleText.Text = "Nothing playing";
                 MediaArtistText.Text = "Start music or video on this PC";
                 MediaAlbumText.Text = string.Empty;
@@ -89,6 +118,12 @@ public partial class NotchWindow
             MediaAlbumText.Text = snapshot.Album;
             MediaSourceText.Text = string.IsNullOrWhiteSpace(snapshot.SourceApp) ? "Windows media session" : snapshot.SourceApp;
             MediaPlaybackText.Text = snapshot.PlaybackStatus;
+            _isMusicPlaying = string.Equals(snapshot.PlaybackStatus, "Playing", StringComparison.OrdinalIgnoreCase);
+            _currentMediaPosition = snapshot.Position;
+            _currentMediaDuration = snapshot.Duration;
+            _mediaTimelineCapturedAt = DateTimeOffset.UtcNow;
+            UpdateCompactRightInfoVisibility();
+            UpdateAudioCaptureState();
             MediaPlayPauseButton.Content = string.Equals(snapshot.PlaybackStatus, "Playing", StringComparison.OrdinalIgnoreCase)
                 ? "Pause" : "Play";
             MediaPlaybackControls.IsEnabled = true;
@@ -97,6 +132,12 @@ public partial class NotchWindow
         }
         catch (Exception ex)
         {
+            _isMusicPlaying = false;
+            _currentMediaPosition = TimeSpan.Zero;
+            _currentMediaDuration = TimeSpan.Zero;
+            _mediaTimelineCapturedAt = DateTimeOffset.UtcNow;
+            UpdateCompactRightInfoVisibility();
+            UpdateAudioCaptureState();
             MediaTitleText.Text = "Media session unavailable";
             MediaArtistText.Text = "This app may not expose Windows media controls.";
             MediaSourceText.Text = string.Empty;

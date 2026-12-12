@@ -9,7 +9,9 @@ public sealed record MediaSessionSnapshot(
     string Album,
     string SourceApp,
     string PlaybackStatus,
-    byte[]? Artwork);
+    byte[]? Artwork,
+    TimeSpan Position,
+    TimeSpan Duration);
 
 /// <summary>
 /// Reads and controls the current Windows media session. No audio is captured
@@ -33,6 +35,12 @@ public sealed class MediaSessionService
         cancellationToken.ThrowIfCancellationRequested();
         var status = _currentSession.GetPlaybackInfo().PlaybackStatus.ToString();
         var artwork = await ReadArtworkAsync(properties.Thumbnail, cancellationToken);
+        var timeline = _currentSession.GetTimelineProperties();
+        var duration = timeline.EndTime - timeline.StartTime;
+        if (duration < TimeSpan.Zero) duration = TimeSpan.Zero;
+        var position = timeline.Position - timeline.StartTime;
+        if (position < TimeSpan.Zero) position = TimeSpan.Zero;
+        if (duration > TimeSpan.Zero && position > duration) position = duration;
 
         return new MediaSessionSnapshot(
             string.IsNullOrWhiteSpace(properties.Title) ? "Unknown title" : properties.Title,
@@ -40,7 +48,9 @@ public sealed class MediaSessionService
             properties.AlbumTitle ?? string.Empty,
             _currentSession.SourceAppUserModelId ?? string.Empty,
             status,
-            artwork);
+            artwork,
+            position,
+            duration);
     }
 
     public async Task<bool> TogglePlayPauseAsync()

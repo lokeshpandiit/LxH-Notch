@@ -10,11 +10,17 @@ public partial class NotchWindow
         _loadingSettings = true;
         NotchWidthSlider.Value = Math.Clamp(_settings.NotchWidth, NotchWidthSlider.Minimum, NotchWidthSlider.Maximum);
         NotchHeightSlider.Value = Math.Clamp(_settings.NotchHeight, NotchHeightSlider.Minimum, NotchHeightSlider.Maximum);
+        NotchNameBox.Text = _settings.NotchBrandName;
         ShowClockCheck.IsChecked = _settings.ShowClock;
+        AlwaysShowMusicIndicatorCheck.IsChecked = _settings.AlwaysShowMusicIndicator;
+        MusicReactiveEyesCheck.IsChecked = _settings.MusicReactiveEyesEnabled;
+        MusicDanceModeCheck.IsChecked = _settings.MusicDanceModeEnabled;
+        NotchBrandText.Text = _settings.NotchBrandName;
         Width = _settings.NotchWidth;
         Height = _settings.NotchHeight;
         _loadingSettings = false;
         ApplyClockVisibility();
+        UpdateCompactRightInfoVisibility();
         Shell.CornerRadius = new CornerRadius(Math.Min(Height / 2, 30));
     }
 
@@ -37,7 +43,12 @@ public partial class NotchWindow
         var previousConfiguredWidth = _settings.NotchWidth;
         _settings.NotchWidth = Math.Clamp(NotchWidthSlider.Value, 150, 420);
         _settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 28, 70);
+        _settings.NotchBrandName = NormalizeBrandName(NotchNameBox.Text);
         _settings.ShowClock = ShowClockCheck.IsChecked == true;
+        _settings.AlwaysShowMusicIndicator = AlwaysShowMusicIndicatorCheck.IsChecked == true;
+        _settings.MusicReactiveEyesEnabled = MusicReactiveEyesCheck.IsChecked == true;
+        _settings.MusicDanceModeEnabled = MusicDanceModeCheck.IsChecked == true;
+        NotchBrandText.Text = _settings.NotchBrandName;
 
         if (!_expanded)
         {
@@ -63,12 +74,29 @@ public partial class NotchWindow
 
         Shell.CornerRadius = new CornerRadius(Math.Min((_expanded ? 54 : Height) / 2, 30));
         ApplyClockVisibility();
+        UpdateCompactRightInfoVisibility();
+        UpdateAudioCaptureState();
+    }
+
+    private void NotchName_Changed(object sender, System.Windows.Controls.TextChangedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        _settings.NotchBrandName = NormalizeBrandName(NotchNameBox.Text);
+        NotchBrandText.Text = _settings.NotchBrandName;
+        _storage.Save(_settings);
+    }
+
+    private static string NormalizeBrandName(string? value)
+    {
+        var cleaned = string.IsNullOrWhiteSpace(value) ? "LxH" : value.Trim();
+        return cleaned.Length > 18 ? cleaned[..18] : cleaned;
     }
 
     private void ApplyClockVisibility()
     {
         var visibility = _settings.ShowClock ? Visibility.Visible : Visibility.Collapsed;
-        ClockText.Visibility = visibility;
+        ClockText.Visibility = _settings.ShowClock && !(_settings.AlwaysShowMusicIndicator && _isMusicPlaying)
+            ? Visibility.Visible : Visibility.Collapsed;
         ExpandedClock.Visibility = visibility;
     }
 

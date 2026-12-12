@@ -20,7 +20,11 @@ public sealed class AppSettings
 
     public double NotchWidth { get; set; } = 220;
     public double NotchHeight { get; set; } = 38;
-    public bool ShowClock { get; set; } = true;
+    public string NotchBrandName { get; set; } = "LxH";
+    public bool ShowClock { get; set; }
+    public bool AlwaysShowMusicIndicator { get; set; }
+    public bool MusicReactiveEyesEnabled { get; set; } = true;
+    public bool MusicDanceModeEnabled { get; set; }
     public bool HasSavedNotchPosition { get; set; }
     public double NotchLeft { get; set; }
     public double NotchTop { get; set; }

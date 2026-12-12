@@ -860,4 +860,67 @@ Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void ApplyE
     }
 '@ -Description 'Apply custom eye fill and independent glow colour with saved previews'
 
+
+# Compact Dynamic Island music status and editable brand; the existing centre eye column and pill height are preserved.
+$xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
+Replace-ExactlyOnce -Path $xamlPath -Old '<TextBlock Text="LxH" Foreground="#F4F5F8" FontSize="11" FontWeight="Bold"/>' -New '<TextBlock x:Name="NotchBrandText" Text="LxH" Foreground="#F4F5F8" FontSize="11" FontWeight="Bold"/>' -Description 'Add editable compact Notch brand without changing its original text style'
+
+$oldLeftEye = '<Border x:Name="EyeLeft" Width="6" Height="14" Background="#A8BFFF" CornerRadius="3" RenderTransformOrigin="0.5,0.5" Effect="{DynamicResource EyeGlowEffect}"><Border.RenderTransform><ScaleTransform x:Name="EyeLeftScale" ScaleY="1"/></Border.RenderTransform></Border>'
+$newLeftEye = '<Border x:Name="EyeLeft" Width="6" Height="14" Background="#A8BFFF" CornerRadius="3" RenderTransformOrigin="0.5,0.5" Effect="{DynamicResource EyeGlowEffect}"><Border.RenderTransform><TransformGroup><ScaleTransform x:Name="EyeLeftScale" ScaleX="1" ScaleY="1"/><TranslateTransform x:Name="EyeLeftTranslate" X="0" Y="0"/></TransformGroup></Border.RenderTransform></Border>'
+Replace-ExactlyOnce -Path $xamlPath -Old $oldLeftEye -New $newLeftEye -Description 'Add independent left eye scale and movement transforms'
+
+$oldRightEye = '<Border x:Name="EyeRight" Width="6" Height="14" Background="#A8BFFF" CornerRadius="3" Margin="13,0,0,0" RenderTransformOrigin="0.5,0.5" Effect="{DynamicResource EyeGlowEffect}"><Border.RenderTransform><ScaleTransform x:Name="EyeRightScale" ScaleY="1"/></Border.RenderTransform></Border>'
+$newRightEye = '<Border x:Name="EyeRight" Width="6" Height="14" Background="#A8BFFF" CornerRadius="3" Margin="13,0,0,0" RenderTransformOrigin="0.5,0.5" Effect="{DynamicResource EyeGlowEffect}"><Border.RenderTransform><TransformGroup><ScaleTransform x:Name="EyeRightScale" ScaleX="1" ScaleY="1"/><TranslateTransform x:Name="EyeRightTranslate" X="0" Y="0"/></TransformGroup></Border.RenderTransform></Border>'
+Replace-ExactlyOnce -Path $xamlPath -Old $oldRightEye -New $newRightEye -Description 'Add independent right eye scale and movement transforms'
+
+$oldClock = '<TextBlock x:Name="ClockText" Grid.Column="2" Text="--:--" Foreground="#C9CAD3" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right"/>'
+$newRightStatus = '<Grid Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center"><TextBlock x:Name="ClockText" Text="--:--" Foreground="#C9CAD3" FontSize="11" VerticalAlignment="Center" HorizontalAlignment="Right"/><StackPanel x:Name="MusicIndicatorPanel" Orientation="Horizontal" VerticalAlignment="Center" HorizontalAlignment="Right" Visibility="Collapsed" ToolTip="Music playback progress"><TextBlock x:Name="MusicIndicatorIcon" Text="♫" FontFamily="Segoe UI Symbol" Foreground="#E7E9F0" FontSize="12" VerticalAlignment="Center" Margin="0,0,5,0"/><ProgressBar x:Name="MusicProgressBar" Width="46" Height="2" Minimum="0" Maximum="100" Value="0" Background="#454955" Foreground="#E7E9F0" BorderThickness="0" VerticalAlignment="Center"/></StackPanel></Grid>'
+Replace-ExactlyOnce -Path $xamlPath -Old $oldClock -New $newRightStatus -Description 'Place tiny music icon and progress line in the former clock slot'
+
+$oldClockCheck = '<CheckBox x:Name="ShowClockCheck" Content="Show time beside Living Eyes" Foreground="#E8EAF0" IsChecked="True" Checked="NotchCustomization_Changed" Unchecked="NotchCustomization_Changed" Margin="0,5,0,7"/>'
+$newActivityControls = @'
+              <TextBlock Text="Brand name" Foreground="#D7D9E1" Margin="0,5,0,2"/>
+              <TextBox x:Name="NotchNameBox" Text="LxH" MaxLength="18" Width="180" HorizontalAlignment="Left" TextChanged="NotchName_Changed"/>
+              <CheckBox x:Name="ShowClockCheck" Content="Show clock when music indicator is hidden" Foreground="#E8EAF0" IsChecked="False" Checked="NotchCustomization_Changed" Unchecked="NotchCustomization_Changed" Margin="0,5,0,5"/>
+              <CheckBox x:Name="AlwaysShowMusicIndicatorCheck" Content="Always show the tiny music icon and progress line" Foreground="#E8EAF0" IsChecked="False" Checked="NotchCustomization_Changed" Unchecked="NotchCustomization_Changed" Margin="0,2,0,5"/>
+              <CheckBox x:Name="MusicReactiveEyesCheck" Content="Music-reactive Eyes (Soft Beat · default)" Foreground="#E8EAF0" IsChecked="True" Checked="NotchCustomization_Changed" Unchecked="NotchCustomization_Changed" Margin="0,2,0,5"/>
+              <CheckBox x:Name="MusicDanceModeCheck" Content="Dance Mode (more expressive movement)" Foreground="#E8EAF0" IsChecked="False" Checked="NotchCustomization_Changed" Unchecked="NotchCustomization_Changed" Margin="0,2,0,7"/>
+'@
+Replace-ExactlyOnce -Path $xamlPath -Old $oldClockCheck -New $newActivityControls.TrimEnd() -Description 'Add compact brand, clock, always-on music and Soft Beat/Dance controls'
+
+$windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Window_MouseMove\(object sender, MouseEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
+    private void Window_MouseMove(object sender, MouseEventArgs e)
+    {
+        if (!_settings.EyesEnabled || !_settings.EyeTracking || !_expanded)
+        {
+            EyeLeftTranslate.X = 0;
+            EyeRightTranslate.X = 0;
+            return;
+        }
+        var p = e.GetPosition(EyesPanel);
+        var dx = Math.Clamp((p.X - EyesPanel.ActualWidth / 2) / Math.Max(1, EyesPanel.ActualWidth / 2), -1, 1) * 1.4;
+        EyeLeftTranslate.X = dx;
+        EyeRightTranslate.X = dx;
+    }
+'@ -Description 'Keep pointer tracking independent from music eye movement'
+
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private async void BlinkEyes\(\)\s*\{.*?\n    \}' -Replacement @'
+    private async void BlinkEyes()
+    {
+        _blinkTimer.Stop();
+        if (_settings.EyesEnabled)
+        {
+            var close = new DoubleAnimation(0.12, TimeSpan.FromMilliseconds(85)) { FillBehavior = FillBehavior.Stop };
+            EyeLeftScale.BeginAnimation(ScaleTransform.ScaleYProperty, close);
+            EyeRightScale.BeginAnimation(ScaleTransform.ScaleYProperty, close);
+            await Task.Delay(130);
+            var open = new DoubleAnimation(1, TimeSpan.FromMilliseconds(120)) { FillBehavior = FillBehavior.Stop };
+            EyeLeftScale.BeginAnimation(ScaleTransform.ScaleYProperty, open);
+            EyeRightScale.BeginAnimation(ScaleTransform.ScaleYProperty, open);
+        }
+        ScheduleBlink();
+    }
+'@ -Description 'Preserve blink animations while applying audio-driven eye scale'
+
 Write-Output 'LxH Notch maintained source overlay applied successfully.'

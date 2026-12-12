@@ -10,6 +10,8 @@
 - [x] Resize range: 150–420 px wide and 36–70 px high
 - [x] Dark theme variants and Silver Light expanded theme; compact pill stays dark
 - [x] Persisted theme, eye and notch preferences
+- [x] Editable compact brand label using the original light text styling; clock is independently optional and off by default
+- [x] Music activity indicator occupies the original right-side clock slot without changing the centered Eyes column or compact Notch height
 - [x] Per-Monitor-V2 DPI awareness declared in the application manifest
 - [x] Clamp saved/current position to the virtual desktop and recover after display-layout changes
 - [ ] Manual acceptance on target Windows 11 laptop: hover feel, click/drag, all size extremes, restart persistence, DPI scaling and mixed-DPI multi-monitor movement
@@ -39,8 +41,10 @@
 - [x] Windows media-session metadata and playback controls
 - [x] Available album artwork
 - [x] Optional in-memory audio spectrum visualizer
+- [x] Compact always-on music indicator with Windows media-session playback status and timeline progress in the former clock slot
+- [x] Default Soft Beat eye response and optional, independently switchable Dance Mode; audio is analysed in memory and only while the enabled feature needs it
 - [x] Offline Windows speech-recognition commands when an offline recognizer is installed
-- [ ] Target-PC manual verification of media provider compatibility, audio capture device behaviour and offline speech-recognition language availability
+- [ ] Target-PC manual verification of media provider compatibility, timeline availability, Soft Beat/Dance feel, audio capture device behaviour and offline speech-recognition language availability
 
 ## Part 5 — Study Mode & Final Installer
 
