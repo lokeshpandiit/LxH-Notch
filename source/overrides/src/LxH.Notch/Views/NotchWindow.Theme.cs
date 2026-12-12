@@ -40,7 +40,14 @@ public partial class NotchWindow
         Shell.Background = !light
             ? FrozenBrush("#07080C")
             : (_expanded ? FrozenBrush("#F4F6FB") : FrozenBrush("#07080C"));
-        Shell.BorderBrush = light && _expanded ? LightBorder : DarkBorder;
+        var paletteBorder = _settings.Theme switch
+        {
+            "Ember Dark" => FrozenBrush("#493025"),
+            "Ocean Blue" => FrozenBrush("#243D52"),
+            "Silver Light" => FrozenBrush("#3A3D48"),
+            _ => DarkBorder
+        };
+        Shell.BorderBrush = light && _expanded ? LightBorder : paletteBorder;
 
         ApplyThemeToVisual(ExpandedView, light);
     }
