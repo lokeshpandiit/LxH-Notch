@@ -440,7 +440,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Descript
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
-Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice and Timers navigation tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Calendar" Tag="12" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Weather" Tag="13" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice, Timers, Calendar and Weather tabs'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="6,6"/>' -Description 'Fit compact navigation tabs including offline voice'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Margin" Value="3,0"/>' -New '<Setter Property="Margin" Value="2,0"/>' -Description 'Keep all navigation tabs within the expanded Notch'
 Replace-RegexExactlyOnce -Path $xamlPath -Pattern '(?s)<StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">(.*?)</StackPanel>' -Replacement '<WrapPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,0,0,8">$1</WrapPanel>' -Description 'Wrap the expanded Notch tabs cleanly at narrow widths'
@@ -640,6 +640,47 @@ $pageMarkup = @'
               </StackPanel>
             </ScrollViewer>
           </Grid>
+          <Grid x:Name="CalendarPage" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12">
+                <TextBlock Text="CALENDAR &amp; REMINDERS" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                <TextBox x:Name="CalendarTitleBox" ToolTip="Event title" Margin="0,8,0,6"/>
+                <DatePicker x:Name="CalendarDatePicker" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,6">
+                  <TextBox x:Name="CalendarTimeBox" Width="90" Text="09:00" ToolTip="24-hour time HH:mm"/>
+                  <TextBlock Text="Time · 24-hour HH:mm" Foreground="#A7AAB6" VerticalAlignment="Center" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBox x:Name="CalendarNotesBox" AcceptsReturn="True" Height="54" TextWrapping="Wrap" ToolTip="Optional notes" Margin="0,0,0,6"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button Content="Add event" Click="AddCalendarEvent_Click" Margin="0,0,8,0"/>
+                  <Button Content="Remove selected" Click="RemoveCalendarEvent_Click"/>
+                </StackPanel>
+                <TextBlock Text="UPCOMING EVENTS" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,14,0,6"/>
+                <ListBox x:Name="CalendarEventsList" DisplayMemberPath="DisplayText" MinHeight="130"/>
+                <TextBlock x:Name="CalendarStatusText" Text="Events are stored locally on this PC." Foreground="#A7AAB6" FontSize="10" TextWrapping="Wrap" Margin="0,8,0,0"/>
+                <TextBlock Text="Reminders are added to the local Notification Center up to five minutes before an event." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
+          <Grid x:Name="WeatherPage" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12">
+                <TextBlock Text="LIVE WEATHER" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                <StackPanel Orientation="Horizontal" Margin="0,8,0,8">
+                  <TextBox x:Name="WeatherLocationBox" MinWidth="180" ToolTip="City or town name"/>
+                  <Button x:Name="WeatherRefreshButton" Content="Refresh" Click="RefreshWeather_Click" Margin="8,0,0,0"/>
+                </StackPanel>
+                <TextBlock x:Name="WeatherPlaceText" Text="Choose your city" Foreground="#A7AAB6" FontSize="11"/>
+                <TextBlock x:Name="WeatherTemperatureText" Text="--°C" Foreground="#F5F6FA" FontSize="42" FontWeight="SemiBold" Margin="0,4,0,0"/>
+                <TextBlock x:Name="WeatherConditionText" Text="Current conditions" Foreground="#D5D7E0" FontSize="14" Margin="0,0,0,10"/>
+                <TextBlock x:Name="WeatherFeelsLikeText" Text="Feels like --°C" Foreground="#A7AAB6" FontSize="10" Margin="0,2,0,0"/>
+                <TextBlock x:Name="WeatherHumidityText" Text="Humidity · --" Foreground="#A7AAB6" FontSize="10" Margin="0,2,0,0"/>
+                <TextBlock x:Name="WeatherWindText" Text="Wind · --" Foreground="#A7AAB6" FontSize="10" Margin="0,2,0,0"/>
+                <TextBlock x:Name="WeatherStatusText" Text="Enter a city to see current weather. Internet is required." Foreground="#A7AAB6" FontSize="9" TextWrapping="Wrap" Margin="0,12,0,0"/>
+                <TextBlock Text="Weather data by Open-Meteo. City search and current conditions require internet access." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
 '@
 $pagesEndOld = '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
 $pagesEndNew = $pageMarkup + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
@@ -647,7 +688,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old $pagesEndOld -New $pagesEndNew -Descrip
 
 
 # Keep the new pages in the original Tab_Click routing table.
-Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage, TimersPage };' -Description 'Route Quick Launcher, Notification Center, Voice and Timers tabs'
+Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage, TimersPage, CalendarPage, WeatherPage };' -Description 'Route all current Notch pages including Calendar and Weather'
 Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center", "Offline voice commands", "Stopwatch and countdown timers", "Calendar and local reminders", "Live weather" }[index]' -Description 'New productivity page labels including Calendar and Weather'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking;' -New 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking; BatteryAlertsCheck.IsChecked = _settings.BatteryAlertsEnabled;' -Description 'Load battery alert setting'
