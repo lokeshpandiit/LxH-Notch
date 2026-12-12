@@ -35,7 +35,7 @@ Assert(timed.StartAt.ToUniversalTime() == new DateTime(2026, 12, 13, 12, 0, 0, D
     "UTC DTSTART must be converted to local time without changing the instant.");
 Assert(timed.Notes.Contains("First linesecond line", StringComparison.Ordinal),
     "Folded iCalendar lines must be unfolded.");
-Assert(timed.Notes.Contains("RRULE:FREQ=WEEKLY", StringComparison.Ordinal),
+Assert(timed.Notes.Contains("Recurrence: FREQ=WEEKLY", StringComparison.Ordinal),
     "Recurrence rules must be preserved for the user.");
 var allDay = parsed.Single(item => item.ExternalUid == "all-day@example.test");
 Assert(allDay.StartAt.Date == new DateTime(2026, 12, 14), "All-day values must preserve their calendar date.");
