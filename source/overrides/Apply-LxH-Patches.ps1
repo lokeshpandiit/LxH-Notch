@@ -43,7 +43,7 @@ function Replace-RegexExactlyOnce {
 # Upgrade the WPF app to the latest supported LTS target. The immutable source archive stays pinned.
 $projectFile = Join-Path $project 'LxH.Notch.csproj'
 Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</TargetFramework>' -New '<TargetFramework>net10.0-windows</TargetFramework>' -Description '.NET 10 LTS target framework'
-Replace-ExactlyOnce -Path $projectFile -Old '</Project>' -New ('  <ItemGroup>' + [Environment]::NewLine + '    <PackageReference Include="System.Speech" Version="11.0.1" />' + [Environment]::NewLine + '    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.28000.2957" />' + [Environment]::NewLine + '  </ItemGroup>' + [Environment]::NewLine + '</Project>') -Description 'Bundle offline speech and Windows media session API references'
+Replace-ExactlyOnce -Path $projectFile -Old '</Project>' -New ('  <ItemGroup>' + [Environment]::NewLine + '    <PackageReference Include="System.Speech" Version="11.0.1" />' + [Environment]::NewLine + '    <PackageReference Include="Microsoft.Windows.SDK.Contracts" Version="10.0.28000.2957" />' + [Environment]::NewLine + '    <PackageReference Include="NAudio" Version="2.2.1" />' + [Environment]::NewLine + '  </ItemGroup>' + [Environment]::NewLine + '</Project>') -Description 'Bundle offline speech and Windows media session API references'
 Replace-RegexExactlyOnce -Path $projectFile -Pattern '(?s)<ItemGroup>\s*<Content Include="StudyEngine\\\*\*\\\*">.*?</ItemGroup>' -Replacement @'
   <ItemGroup>
     <EmbeddedResource Include="StudyEngineBundle.zip">
