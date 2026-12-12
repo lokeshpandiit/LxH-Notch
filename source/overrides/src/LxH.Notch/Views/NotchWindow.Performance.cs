@@ -52,6 +52,16 @@ public partial class NotchWindow
             _clipboardTimer.Interval = Interval(1.5, 3);
         }
 
+        // Screen-time capture is opt-in too; keep its sampler on the selected cadence.
+        if (_settings.ScreenTimeTracking)
+        {
+            if (!_screenTimeTimer.IsEnabled) _screenTimeTimer.Start();
+        }
+        else
+        {
+            _screenTimeTimer.Stop();
+        }
+
         // Clipboard capture is explicitly opt-in. Do not spend periodic wakeups
         // checking the clipboard while the feature is disabled.
         if (_settings.ClipboardTracking)
