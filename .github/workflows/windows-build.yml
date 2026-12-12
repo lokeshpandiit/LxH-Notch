@@ -107,10 +107,11 @@ jobs:
             if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
           }
           $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
+          if (-not $windowCode.Contains('InitializeNotchCustomization();')) { throw 'Saved Notch size and clock settings must be initialized on window load.' }
           if (-not $windowCode.Contains('Left = Math.Clamp(savedLeft, virtualLeft, virtualLeft + virtualWidth - Width);') -or -not $windowCode.Contains('Top = Math.Clamp(_settings.NotchTop, virtualTop, virtualTop + virtualHeight - Height);')) {
             throw 'Saved Notch position must be clamped to the visible virtual desktop on startup.'
           }
-          Write-Output 'Compact Notch XML, all tabs, resize, centring, clock, theme, drag and saved-position logic validated.'
+          Write-Output 'Compact Notch XML, all tabs, startup settings, resize, centring, clock, theme, drag and saved-position logic validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
         shell: pwsh
