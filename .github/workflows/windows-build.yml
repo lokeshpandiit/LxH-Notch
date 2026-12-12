@@ -103,7 +103,7 @@ jobs:
             if ($settingsSource -notmatch ('public (?:double|bool) ' + $property + ' \{ get; set; \}')) { throw "Persisted Notch property is missing: $property" }
           }
           $customizationSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Customization.cs') -Raw
-          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left;','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = visibility;','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();','Math.Clamp(NotchHeightSlider.Value, 36, 70);')) {
+          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left;','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = _settings.ShowClock && !(_settings.AlwaysShowMusicIndicator && _isMusicPlaying)','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();','Math.Clamp(NotchHeightSlider.Value, 36, 70);')) {
             if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
           }
           $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
@@ -142,6 +142,28 @@ jobs:
           $eyeHandlers = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.EyeColorPicker.cs') -Raw
           foreach ($required in @('PickEyeColor_Click','PickEyeGlowColor_Click','SaveSettingsFromUi();')) {
             if (-not $eyeHandlers.Contains($required)) { throw "Eye colour picker event or persistence handler is missing: $required" }
+          }
+          foreach ($required in @('NotchBrandText','NotchNameBox','AlwaysShowMusicIndicatorCheck','MusicReactiveEyesCheck','MusicDanceModeCheck','MusicIndicatorPanel','MusicProgressBar','EyeLeftTranslate','EyeRightTranslate')) {
+            if (-not $eyeUi.Contains('x:Name="' + $required + '"')) { throw "Compact activity UI element is missing: $required" }
+          }
+          $activitySettings = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
+          foreach ($required in @('NotchBrandName','AlwaysShowMusicIndicator','MusicReactiveEyesEnabled { get; set; } = true;','MusicDanceModeEnabled')) {
+            if (-not $activitySettings.Contains($required)) { throw "Persisted compact activity preference is missing: $required" }
+          }
+          $mediaSession = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/MediaSessionService.cs') -Raw
+          foreach ($required in @('GetTimelineProperties()','timeline.Position','timeline.EndTime','TimeSpan Duration')) {
+            if (-not $mediaSession.Contains($required)) { throw "Windows media timeline progress integration is missing: $required" }
+          }
+          $mediaControls = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.MediaControls.cs') -Raw
+          foreach ($required in @('UpdateAudioCaptureState();','Interlocked.Exchange(ref _latestSpectrumLevels','_settings.MusicReactiveEyesEnabled','_settings.AlwaysShowMusicIndicator')) {
+            if (-not $mediaControls.Contains($required)) { throw "Music activity lifecycle integration is missing: $required" }
+          }
+          $musicMotion = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.MusicActivity.cs') -Raw
+          foreach ($required in @('Default Soft Beat','_settings.MusicDanceModeEnabled','EyeLeftScale.ScaleY','EyeRightTranslate.Y','UpdateMusicProgressLine()')) {
+            if (-not $musicMotion.Contains($required)) { throw "Soft Beat/Dance eye motion or compact progress display is missing: $required" }
+          }
+          foreach ($required in @('NotchName_Changed','UpdateCompactRightInfoVisibility();','UpdateAudioCaptureState();','_settings.NotchBrandName = NormalizeBrandName')) {
+            if (-not $customizationSource.Contains($required)) { throw "Compact brand/clock/music preferences are not wired and persisted: $required" }
           }
           $appXamlPath = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/App.xaml'
           [xml]$appUi = Get-Content -LiteralPath $appXamlPath -Raw
