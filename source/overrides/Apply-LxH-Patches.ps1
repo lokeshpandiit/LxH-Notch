@@ -440,7 +440,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Descript
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
-Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts and Voice navigation tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice and Timers navigation tabs'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="6,6"/>' -Description 'Fit compact navigation tabs including offline voice'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Margin" Value="3,0"/>' -New '<Setter Property="Margin" Value="2,0"/>' -Description 'Keep all navigation tabs within the expanded Notch'
 
@@ -614,6 +614,31 @@ $pageMarkup = @'
               </StackPanel>
             </ScrollViewer>
           </Grid>
+          <Grid x:Name="TimersPage" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12">
+                <TextBlock Text="STOPWATCH" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                <TextBlock x:Name="StopwatchValueText" Text="00:00:00" Foreground="#F5F6FA" FontSize="36" FontWeight="SemiBold" Margin="0,5,0,10"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="StopwatchToggleButton" Content="Start" Click="StopwatchToggle_Click" Margin="0,0,8,0"/>
+                  <Button Content="Reset" Click="StopwatchReset_Click"/>
+                </StackPanel>
+                <Border Background="#101B28" BorderBrush="#20364D" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,16,0,14">
+                  <StackPanel>
+                    <TextBlock Text="COUNTDOWN TIMER" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="CountdownValueText" Text="25:00" Foreground="#F5F6FA" FontSize="34" FontWeight="SemiBold" Margin="0,5,0,8"/>
+                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                      <TextBox x:Name="CountdownMinutesBox" Text="25" Width="70" ToolTip="Duration in minutes"/>
+                      <TextBlock Text=" minutes" Foreground="#A7AAB6" VerticalAlignment="Center" Margin="7,0,12,0"/>
+                      <Button x:Name="CountdownToggleButton" Content="Start" Click="CountdownToggle_Click" Margin="0,0,7,0"/>
+                      <Button Content="Reset" Click="CountdownReset_Click"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
+                <TextBlock x:Name="TimerStatusText" Text="Ready" Foreground="#A7AAB6" FontSize="10" TextWrapping="Wrap"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
 '@
 $pagesEndOld = '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
 $pagesEndNew = $pageMarkup + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
@@ -621,14 +646,14 @@ Replace-ExactlyOnce -Path $xamlPath -Old $pagesEndOld -New $pagesEndNew -Descrip
 
 
 # Keep the new pages in the original Tab_Click routing table.
-Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage };' -Description 'Route Quick Launcher, Notification Center and Voice tabs'
-Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center", "Offline voice commands" }[index]' -Description 'New productivity page labels'
+Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage, TimersPage };' -Description 'Route Quick Launcher, Notification Center, Voice and Timers tabs'
+Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center", "Offline voice commands", "Stopwatch and countdown timers" }[index]' -Description 'New productivity page labels'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking;' -New 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking; BatteryAlertsCheck.IsChecked = _settings.BatteryAlertsEnabled;' -Description 'Load battery alert setting'
 Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true;' -New '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true; _settings.BatteryAlertsEnabled = BatteryAlertsCheck.IsChecked == true;' -Description 'Save battery alert setting'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkText;' -New 'NetworkText.Text = _stats.NetworkText; UpdateDashboardExtras();' -Description 'Refresh alerts and daily score with system stats'
-Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeVoiceCommands();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize dashboard, offline voice controls and live Study status'
+Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeVoiceCommands();' + [Environment]::NewLine + '        InitializeTimerTools();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize dashboard, voice, stopwatch and live Study status'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)_loadingSettings = false;\s*ApplyEyeAppearance\(\);\s*ScheduleBlink\(\);' -Replacement '_loadingSettings = false; ApplyEyeAppearance(); ApplyAppTheme(); ScheduleBlink();' -Description 'Apply selected light or dark app palette during initial settings load'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)_storage\.Save\(_settings\);\s*ApplyEyeAppearance\(\);\s*ScheduleBlink\(\);' -Replacement '_storage.Save(_settings); ApplyEyeAppearance(); ApplyAppTheme(); ScheduleBlink();' -Description 'Apply theme changes immediately when settings are saved'
 Replace-ExactlyOnce -Path $windowCode -Old '        _expanded = true;' -New '        _expanded = true;' + [Environment]::NewLine + '        ApplyAppTheme();' -Description 'Apply expanded light theme when opening the Notch'
