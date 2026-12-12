@@ -13,6 +13,7 @@ public partial class NotchWindow
         var visible = IsVisible;
         var expanded = _expanded;
         var low = string.Equals(_settings.PerformanceMode, "Low Resource", StringComparison.OrdinalIgnoreCase);
+        _audioSpectrum?.SetLowResourceMode(low);
 
         TimeSpan Interval(double balancedSeconds, double lowSeconds) =>
             TimeSpan.FromSeconds(low ? lowSeconds : balancedSeconds);
