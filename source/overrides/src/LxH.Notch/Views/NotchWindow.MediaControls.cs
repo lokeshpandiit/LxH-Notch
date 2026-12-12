@@ -34,7 +34,7 @@ public partial class NotchWindow
         for (var i = 0; i < 16; i++)
             VisualizerBarsPanel.Children.Add(new Rectangle { Width = 6, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = new SolidColorBrush(Color.FromRgb(150, 178, 255)), VerticalAlignment = VerticalAlignment.Bottom });
         _mediaRefreshTimer.Tick += async (_, _) => await RefreshMediaSessionAsync();
-        _musicUiTimer.Tick += (_, _) => ApplyVisualizerLevels(Interlocked.Exchange(ref _latestSpectrumLevels, new float[16]));
+        _musicUiTimer.Tick += (_, _) => ApplyVisualizerLevels(Volatile.Read(ref _latestSpectrumLevels));
         _mediaRefreshTimer.Start();
         Closed += (_, _) => { _mediaRefreshTimer.Stop(); _musicUiTimer.Stop(); _audioSpectrum?.Dispose(); };
         IsVisibleChanged += (_, _) => UpdateAudioCaptureState();
