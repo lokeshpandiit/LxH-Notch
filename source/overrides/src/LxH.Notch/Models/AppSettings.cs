@@ -1,7 +1,16 @@
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 namespace LxH.Notch.Models;
 
 public sealed class AppSettings
 {
+    // Keep settings introduced by newer/older builds when this version does not
+    // actively understand them. This prevents a routine settings save from
+    // silently discarding forward-compatible user preferences.
+    [JsonExtensionData]
+    public Dictionary<string, JsonElement>? AdditionalSettings { get; set; }
+
     public string Theme { get; set; } = "Pure Black";
     public bool EyesEnabled { get; set; } = true;
     public string EyeShape { get; set; } = "Vertical";

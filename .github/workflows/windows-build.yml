@@ -343,16 +343,46 @@ jobs:
         run: |
           $setup = Join-Path $env:INSTALLER_DIR 'LxH-Notch-Setup-x64.exe'
           $testInstall = Join-Path $env:RUNNER_TEMP 'LxH-Notch-Install-SmokeTest'
+          $notchData = Join-Path $env:LOCALAPPDATA 'LxH Notch'
+          $studyData = 'C:\LxH_One_SlatePro'
+          $sentinel = [Guid]::NewGuid().ToString('N')
+          New-Item -ItemType Directory -Path $notchData,$studyData -Force | Out-Null
+          $settingsFile = Join-Path $notchData 'settings.json'
+          $notesFile = Join-Path $notchData 'notes.txt'
+          $studyMarker = Join-Path $studyData ('ci-preservation-' + $sentinel + '.txt')
+          Set-Content -LiteralPath $settingsFile -Value ('{"Theme":"Ocean Blue","UpgradeSentinel":"' + $sentinel + '","FocusMinutes":31}') -Encoding utf8
+          Set-Content -LiteralPath $notesFile -Value ('user notes sentinel ' + $sentinel) -Encoding utf8
+          Set-Content -LiteralPath $studyMarker -Value ('existing Study user state ' + $sentinel) -Encoding utf8
+
           $installArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $testInstall))
           $install = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
-          if ($install.ExitCode -ne 0) { throw "Installer smoke test failed with exit code $($install.ExitCode)." }
+          if ($install.ExitCode -ne 0) { throw "Fresh installer smoke test failed with exit code $($install.ExitCode)." }
           if (-not (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe'))) { throw 'Installed app executable was not found.' }
           if (Test-Path -LiteralPath (Join-Path $testInstall 'StudyEngine')) { throw 'Installer created external Study Engine sidecars; expected one self-contained EXE.' }
+
+          # Simulate user changes made between releases, then reinstall the same AppId into
+          # the existing folder. User data is deliberately outside the program directory.
+          Set-Content -LiteralPath $settingsFile -Value ('{"Theme":"Ember Dark","UpgradeSentinel":"' + $sentinel + '","FocusMinutes":47}') -Encoding utf8
+          Set-Content -LiteralPath $notesFile -Value ('updated user notes sentinel ' + $sentinel) -Encoding utf8
+          $upgrade = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "In-place installer upgrade smoke test failed with exit code $($upgrade.ExitCode)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe'))) { throw 'App executable is missing after in-place upgrade.' }
+
+          $settingsText = Get-Content -LiteralPath $settingsFile -Raw
+          if (-not $settingsText.Contains($sentinel) -or -not $settingsText.Contains('"FocusMinutes":47')) { throw 'In-place upgrade changed or removed the existing Notch settings file.' }
+          if ((Get-Content -LiteralPath $notesFile -Raw) -notmatch [regex]::Escape('updated user notes sentinel ' + $sentinel)) { throw 'In-place upgrade changed or removed existing Quick Notes.' }
+          if ((Get-Content -LiteralPath $studyMarker -Raw) -notmatch [regex]::Escape('existing Study user state ' + $sentinel)) { throw 'In-place upgrade changed or removed the existing Study Mode state.' }
+
           $uninstaller = Get-ChildItem -LiteralPath $testInstall -Filter 'unins*.exe' | Select-Object -First 1
           if (-not $uninstaller) { throw 'Uninstaller was not created.' }
           $remove = Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
           if ($remove.ExitCode -ne 0) { throw "Uninstall smoke test failed with exit code $($remove.ExitCode)." }
           if (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe')) { throw 'Uninstall left the main app executable behind.' }
+          if (-not (Test-Path -LiteralPath $settingsFile) -or -not (Test-Path -LiteralPath $notesFile)) { throw 'Uninstall removed user data outside the program directory.' }
+          if (-not (Test-Path -LiteralPath $studyMarker)) { throw 'Uninstall removed existing Study Mode data.' }
+
+          Remove-Item -LiteralPath $studyMarker -Force
+          Remove-Item -LiteralPath $settingsFile,$notesFile -Force
 
       - name: Upload extracted source for diagnostics
         if: always()

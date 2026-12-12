@@ -120,6 +120,15 @@
 - [x] Add dependency-free localhost integration tests for authentication, status, command queueing, malformed/oversized requests, provider errors and overlapping Study instances
 - [ ] Target-PC verification: restart Study Mode while Notch stays open; verify reconnection, each control callback, Parent Break and status without changing original timer/blocker behaviour
 
+## Part 11 — Settings Compatibility & Upgrade Preservation
+
+- [x] Preserve unknown/future JSON settings keys through load-save cycles using extension data, without changing existing setting names or defaults
+- [x] Add regression tests for known settings, nested unknown settings, arrays and future boolean keys
+- [x] Verify the Notch bridge action allowlist, original Python callback map and rendered Study buttons remain in sync
+- [x] Expand installer CI from fresh install/uninstall to same-folder in-place reinstall and external user-data preservation
+- [x] Verify Notch settings, Quick Notes and existing Study Mode state survive installer upgrade and app uninstall
+- [ ] Target-PC in-place upgrade check against the user's actual existing installation and settings
+
 ## Release gate
 
 Part 1's implementation is complete in the working branch. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.

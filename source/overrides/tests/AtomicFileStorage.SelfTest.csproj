@@ -7,5 +7,6 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../src/LxH.Notch/Services/AtomicFileStorage.cs" Link="AtomicFileStorage.cs" />
+    <Compile Include="../src/LxH.Notch/Models/AppSettings.cs" Link="AppSettings.cs" />
   </ItemGroup>
 </Project>

@@ -142,6 +142,39 @@ class StudyBridgeIntegrationTests(unittest.TestCase):
         self.assertFalse(os.path.exists(
             os.path.join(self.temp.name, "notch_control_bridge.json")))
 
+    def test_bridge_commands_match_notch_buttons_and_python_callbacks(self):
+        overlay_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        service_path = os.path.join(
+            overlay_root, "src", "LxH.Notch", "Services", "StudyControlBridgeService.cs")
+        patch_path = os.path.join(overlay_root, "Apply-LxH-Patches.ps1")
+        xaml_path = os.path.join(
+            overlay_root, "src", "LxH.Notch", "Views", "NotchWindow.xaml")
+
+        with open(service_path, encoding="utf-8") as stream:
+            service = stream.read()
+        with open(patch_path, encoding="utf-8") as stream:
+            patch = stream.read()
+        with open(xaml_path, encoding="utf-8") as stream:
+            xaml = stream.read()
+
+        service_block = service.split("SupportedActions = new(StringComparer.Ordinal)", 1)[1].split("};", 1)[0]
+        service_actions = set(__import__("re").findall(r'"([a-z_]+)"', service_block))
+
+        marker = "start_study_control_bridge(app, {"
+        bridge_start = patch.index(marker)
+        bridge_end = patch.index("}, _startup_log, _lxh_notch_status_snapshot)", bridge_start)
+        callback_block = patch[bridge_start:bridge_end]
+        callback_actions = set(__import__("re").findall(r"(?m)^\s*'([a-z_]+)'\s*:", callback_block))
+
+        ui_actions = set(__import__("re").findall(r'Tag="([a-z_]+)"', xaml))
+        self.assertTrue(service_actions, "The Notch bridge action allowlist must not be empty.")
+        self.assertEqual(service_actions, callback_actions,
+                         "The client allowlist must match the original Study callback map.")
+        self.assertEqual(ui_actions, callback_actions,
+                         "Each Study callback must have exactly a Notch control button.")
+        self.assertEqual(len(ui_actions), len(__import__("re").findall(r'Tag="([a-z_]+)"', xaml)),
+                         "Study control button actions must not be duplicated.")
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

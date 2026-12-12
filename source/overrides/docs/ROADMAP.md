@@ -42,12 +42,18 @@
 - [ ] Confirm live settings synchronisation for each configurable Study option without restarting the app
 - [ ] Remove the Study tray icon only after all Notch controls and recovery paths pass manual tests
 
+## Settings compatibility & upgrade preservation
+- [x] Preserve unknown JSON settings keys so a newer setting survives an older build's load/save cycle
+- [x] CI checks parity between Study control buttons, bridge allowlist and original Study callbacks
+- [x] CI performs fresh install, same-folder in-place upgrade, user-data preservation and uninstall preservation checks
+- [ ] Test an upgrade on the user's actual Windows 11 installation before stable release
+
 ## Packaging and delivery
 - [x] .NET 10 self-contained single-file Windows x64 publish
 - [x] Embed offline Python runtime and Study Engine in the EXE
 - [x] Per-user Inno Setup installer with shortcuts and uninstaller
-- [x] CI smoke-test per-user install/uninstall
-- [ ] Target-PC clean-install and in-place upgrade test, including data/settings preservation
+- [x] CI smoke-test per-user install/uninstall, same-folder in-place upgrade, and user-data preservation after uninstall
+- [ ] Target-PC clean-install and in-place upgrade test against the user's actual existing installation
 - [ ] Verify all optional features on Windows 11 hardware before promoting the draft PR to stable
 
 ## Remaining integrations / polish
