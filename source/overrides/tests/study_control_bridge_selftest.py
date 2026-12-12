@@ -148,8 +148,11 @@ class StudyBridgeIntegrationTests(unittest.TestCase):
         service_path = os.path.join(
             overlay_root, "src", "LxH.Notch", "Services", "StudyControlBridgeService.cs")
         patch_path = os.path.join(overlay_root, "Apply-LxH-Patches.ps1")
+        source_root = os.environ.get("SOURCE_ROOT")
+        if not source_root:
+            self.fail("SOURCE_ROOT must point to the assembled and patched application source.")
         xaml_path = os.path.join(
-            overlay_root, "src", "LxH.Notch", "Views", "NotchWindow.xaml")
+            source_root, "LxH-Notch", "src", "LxH.Notch", "Views", "NotchWindow.xaml")
 
         with open(service_path, encoding="utf-8") as stream:
             service = stream.read()
