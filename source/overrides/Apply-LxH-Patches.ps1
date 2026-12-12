@@ -170,6 +170,7 @@ $notchControls = $themeRow + @'
               <TextBlock Text="Drag the LxH label on the compact pill to move it. Size, position and clock preference are saved automatically." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,7"/>
 '@
 Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Description 'Notch size, position and clock settings'
+Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
 Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/>') -Description 'Screenshot capture navigation tab'
@@ -198,6 +199,7 @@ $screenshotPage = @'
 Replace-ExactlyOnce -Path $xamlPath -Old $studyMarker -New ($screenshotPage + $studyMarker) -Description 'Screenshot capture page'
 
 $windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+Replace-ExactlyOnce -Path $windowCode -Old '        InitializeComponent();' -New '        _loadingSettings = true;'+[Environment]::NewLine+'        InitializeComponent();' -Description 'Suppress XAML initialization change events until controls are ready'
 Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -Description 'Screenshot page navigation mapping'
 Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -Description 'Screenshot page status label'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
