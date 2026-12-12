@@ -43,7 +43,9 @@
 - [x] Extract the embedded Study bundle locally without first-run Python or pip downloads
 - [x] Local control bridge and status polling in the Notch
 - [ ] Target-PC end-to-end tests for UAC, hosts-file blocking/restoration, watchdog recovery, F8-F11 and Ctrl+Shift shortcuts, Parent Break, task actions and password-protected Reset/Exit
-- [ ] Confirm live settings synchronisation for each configurable Study option without restarting the app
+- [x] Add authenticated settings protocol v2 with a strict allow-list, password redaction and Tk-main-thread dispatch
+- [x] Expose Timer/Cycle, Schedule, Websites & Apps, Shortcuts and Appearance settings in the Notch Study page
+- [ ] Target-PC verify live settings synchronisation for every supported Study option and confirm blocker/timer behaviour
 - [ ] Remove the Study tray icon only after all Notch controls and recovery paths pass manual tests
 
 ## Settings compatibility & upgrade preservation
@@ -69,8 +71,11 @@
 - [ ] Provider-native calendar account OAuth/two-way sync (Google/Outlook)
 - [ ] Advanced RRULE combinations (BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY)
 - [ ] Weather location auto-detect (kept off until an explicit privacy/consent design is added)
-- [ ] Full accessibility and performance review on low-resource and multi-monitor Windows hardware
-- [ ] Full Settings/Control Center organization and advanced UI polish
+- [x] Add Balanced/Low Resource profiles, Reduced Motion and adaptive polling for compact/expanded/hidden states
+- [x] Reduce music UI allocations and throttle FFT work in Low Resource mode
+- [x] Debounce display-topology notifications and reclamp after returning from tray
+- [ ] Full accessibility and CPU/RAM performance review on low-resource and multi-monitor Windows hardware
+- [ ] Target-PC visual polish and mixed-DPI acceptance for the reorganized Settings / Study Control Center
 
 ## Validation notes
 
