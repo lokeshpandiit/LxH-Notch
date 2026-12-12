@@ -19,14 +19,25 @@ public sealed class StudyLiveStatus
     [JsonPropertyName("study_day")] public string StudyDay { get; set; } = "";
 }
 
+public sealed class StudySettingsSnapshot
+{
+    [JsonPropertyName("version")] public int Version { get; set; }
+    [JsonPropertyName("values")] public Dictionary<string, JsonElement> Values { get; set; } = new(StringComparer.Ordinal);
+    [JsonPropertyName("editable_keys")] public string[] EditableKeys { get; set; } = Array.Empty<string>();
+    [JsonPropertyName("password_configured")] public bool PasswordConfigured { get; set; }
+    [JsonPropertyName("notes")] public string[] Notes { get; set; } = Array.Empty<string>();
+}
+
+public sealed record StudySettingsUpdateResult(bool Success, string Message, StudySettingsSnapshot? Snapshot);
+
 public sealed class StudyControlBridgeService
 {
     private const int MaximumMetadataBytes = 4096;
-    private const int MaximumResponseBytes = 16 * 1024;
+    private const int MaximumResponseBytes = 64 * 1024;
     private static readonly HttpClient Client = new(
         new HttpClientHandler { AllowAutoRedirect = false, UseCookies = false, UseProxy = false })
     {
-        Timeout = TimeSpan.FromSeconds(3)
+        Timeout = TimeSpan.FromSeconds(4)
     };
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
@@ -39,10 +50,20 @@ public sealed class StudyControlBridgeService
         "reset_today", "exit_today", "skip_starting_break",
         "start_parent_break", "end_parent_break", "pause_resume"
     };
+    private static readonly HashSet<string> SupportedSettings = new(StringComparer.Ordinal)
+    {
+        "active_mode", "first_break", "study_time", "break_time",
+        "parent_break_limit", "daily_reset_time", "schedule_slots",
+        "study_sites", "reference_sites", "blocked_sites",
+        "study_apps", "reference_apps", "blocked_apps", "shortcuts",
+        "ideal_study_hours", "opacity", "window_width", "window_height",
+        "position_x", "position_y", "font", "font_size", "theme"
+    };
 
     private sealed class BridgeInfo
     {
         public int Version { get; set; }
+        [JsonPropertyName("bridge_protocol")] public int BridgeProtocol { get; set; } = 1;
         public string Host { get; set; } = "";
         public int Port { get; set; }
         public string Token { get; set; } = "";
@@ -81,18 +102,9 @@ public sealed class StudyControlBridgeService
                 && !string.Equals(processName, "pythonw3", StringComparison.OrdinalIgnoreCase))
                 return null;
         }
-        catch (ArgumentException)
-        {
-            return null;
-        }
-        catch (InvalidOperationException)
-        {
-            return null;
-        }
-        catch (System.ComponentModel.Win32Exception)
-        {
-            return null;
-        }
+        catch (ArgumentException) { return null; }
+        catch (InvalidOperationException) { return null; }
+        catch (System.ComponentModel.Win32Exception) { return null; }
 
         return bridge;
     }
@@ -143,8 +155,7 @@ public sealed class StudyControlBridgeService
                 return null;
 
             var result = status.Deserialize<StudyLiveStatus>(JsonOptions);
-            if (result is null || !IsSafeText(result.Phase, 80))
-                return null;
+            if (result is null || !IsSafeText(result.Phase, 80)) return null;
 
             result.Phase = result.Phase.Trim();
             result.StudyDay = IsSafeText(result.StudyDay, 64) ? result.StudyDay.Trim() : "Unknown";
@@ -152,13 +163,88 @@ public sealed class StudyControlBridgeService
             result.ParentBreakLeft = Math.Clamp(result.ParentBreakLeft, 0, 24 * 60 * 60);
             return result;
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { return null; }
+    }
+
+    public async Task<StudySettingsSnapshot?> GetSettingsAsync(string studyRoot, CancellationToken cancellationToken = default)
+    {
+        try
         {
-            throw;
+            var bridge = await ReadBridgeInfoAsync(studyRoot, cancellationToken).ConfigureAwait(false);
+            if (bridge is null || bridge.BridgeProtocol < 2) return null;
+
+            using var request = new HttpRequestMessage(HttpMethod.Get, $"http://127.0.0.1:{bridge.Port}/settings");
+            request.Headers.TryAddWithoutValidation("X-LxH-Token", bridge.Token);
+            using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            if (!response.IsSuccessStatusCode) return null;
+
+            var responseBody = await ReadBoundedBodyAsync(response, cancellationToken).ConfigureAwait(false);
+            using var document = JsonDocument.Parse(responseBody);
+            if (!document.RootElement.TryGetProperty("ok", out var ok) || ok.ValueKind != JsonValueKind.True
+                || !document.RootElement.TryGetProperty("settings", out var settings)
+                || settings.ValueKind != JsonValueKind.Object) return null;
+
+            var snapshot = settings.Deserialize<StudySettingsSnapshot>(JsonOptions);
+            if (snapshot is null || snapshot.Version != 2 || snapshot.Values.Count > 40) return null;
+            snapshot.EditableKeys = snapshot.EditableKeys
+                .Where(SupportedSettings.Contains)
+                .Distinct(StringComparer.Ordinal)
+                .ToArray();
+            foreach (var key in snapshot.Values.Keys.ToArray())
+                if (!SupportedSettings.Contains(key)) snapshot.Values.Remove(key);
+            return snapshot;
         }
-        catch
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { return null; }
+    }
+
+    public async Task<StudySettingsUpdateResult> UpdateSettingsAsync(
+        string studyRoot,
+        IReadOnlyDictionary<string, object?> settings,
+        CancellationToken cancellationToken = default)
+    {
+        if (settings is null || settings.Count is < 1 or > 40)
+            return new StudySettingsUpdateResult(false, "Select at least one setting to update.", null);
+        if (settings.Keys.Any(key => !SupportedSettings.Contains(key)))
+            return new StudySettingsUpdateResult(false, "The settings request contains an unsupported or sensitive key.", null);
+
+        try
         {
-            return null;
+            var bridge = await ReadBridgeInfoAsync(studyRoot, cancellationToken).ConfigureAwait(false);
+            if (bridge is null || bridge.BridgeProtocol < 2)
+                return new StudySettingsUpdateResult(false, "Enable the Notch bridge and restart Study Mode to use live settings.", null);
+
+            using var request = new HttpRequestMessage(HttpMethod.Post, $"http://127.0.0.1:{bridge.Port}/settings");
+            request.Headers.TryAddWithoutValidation("X-LxH-Token", bridge.Token);
+            request.Content = JsonContent.Create(new { token = bridge.Token, settings });
+
+            using var response = await Client.SendAsync(request, cancellationToken).ConfigureAwait(false);
+            var responseBody = await ReadBoundedBodyAsync(response, cancellationToken).ConfigureAwait(false);
+            using var document = JsonDocument.Parse(responseBody);
+            if (!response.IsSuccessStatusCode
+                || !document.RootElement.TryGetProperty("ok", out var ok)
+                || ok.ValueKind != JsonValueKind.True)
+            {
+                var message = document.RootElement.TryGetProperty("message", out var errorMessage)
+                    && errorMessage.ValueKind == JsonValueKind.String
+                    ? errorMessage.GetString() ?? "Study Mode rejected the settings update."
+                    : "Study Mode rejected the settings update.";
+                return new StudySettingsUpdateResult(false, message, null);
+            }
+
+            var snapshot = document.RootElement.TryGetProperty("settings", out var settingElement)
+                ? settingElement.Deserialize<StudySettingsSnapshot>(JsonOptions)
+                : null;
+            if (snapshot is null || snapshot.Version != 2)
+                return new StudySettingsUpdateResult(false, "Study Mode did not return a valid updated settings snapshot.", null);
+
+            return new StudySettingsUpdateResult(true, "Settings saved in the original Study Mode process.", snapshot);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            return new StudySettingsUpdateResult(false, "Could not update Study settings: " + ex.Message, null);
         }
     }
 
@@ -189,13 +275,7 @@ public sealed class StudyControlBridgeService
 
             return string.Equals(accepted.GetString(), action, StringComparison.Ordinal);
         }
-        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch
-        {
-            return false;
-        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested) { throw; }
+        catch { return false; }
     }
 }
