@@ -135,12 +135,13 @@
 ## Part 12 — Remaining Integrations & Accessibility
 
 - [x] Add iCalendar file import/export and manual read-only feed refresh without replacing locally created events
+- [x] Expand common daily/weekly/monthly/yearly RRULE patterns into bounded local event occurrences
 - [x] Add seven-day forecast, daily temperatures and precipitation probability
 - [x] Add detailed screen-time application/day summaries and CSV export
 - [x] Add disk usage and live network throughput metrics
 - [x] Add reduced-motion preference while preserving the animated default
 - [ ] Add provider-native Google/Outlook calendar OAuth and bidirectional sync
-- [ ] Expand RRULE recurring calendar events into individual occurrences
+- [ ] Expand advanced RRULE combinations (BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY) beyond the currently supported common patterns
 - [ ] Complete Settings/Control Center information architecture and audit every Study option without changing original Study config keys
 - [ ] Complete low-resource, accessibility, DPI and multi-monitor performance acceptance on target Windows hardware
 
