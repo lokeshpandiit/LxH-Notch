@@ -271,6 +271,22 @@ public partial class NotchWindow
         return $"{(int)span.TotalHours:00}:{span.Minutes:00}:{span.Seconds:00}";
     }
 
+    private static bool TryParseStudyDuration(string value, out int seconds)
+    {
+        seconds = 0;
+        var parts = value.Trim().Split(':');
+        if (parts.Length != 3
+            || !int.TryParse(parts[0], NumberStyles.None, CultureInfo.InvariantCulture, out var hours)
+            || !int.TryParse(parts[1], NumberStyles.None, CultureInfo.InvariantCulture, out var minutes)
+            || !int.TryParse(parts[2], NumberStyles.None, CultureInfo.InvariantCulture, out var remainingSeconds))
+            return false;
+        if (hours is < 0 or > 24 || minutes is < 0 or > 59 || remainingSeconds is < 0 or > 59)
+            return false;
+        if (hours == 24 && (minutes != 0 || remainingSeconds != 0)) return false;
+        seconds = (hours * 3600) + (minutes * 60) + remainingSeconds;
+        return true;
+    }
+
     private void PopulateStudySettings(StudySettingsSnapshot snapshot)
     {
         _studySettingsLoading = true;
@@ -372,10 +388,9 @@ public partial class NotchWindow
                     continue;
                 if (key == "first_break" || key == "study_time" || key == "break_time" || key == "parent_break_limit")
                 {
-                    if (!TimeSpan.TryParseExact(raw, @"h:mm:ss", CultureInfo.InvariantCulture, out var duration)
-                        || duration.TotalSeconds < 0 || duration.TotalSeconds > 86400)
-                        throw new FormatException(key + " must use HH:MM:SS.");
-                    patch[key] = (int)duration.TotalSeconds;
+                    if (!TryParseStudyDuration(raw, out var durationSeconds))
+                        throw new FormatException(key + " must use HH:MM:SS (maximum 24 hours).");
+                    patch[key] = durationSeconds;
                 }
                 else if (key == "daily_reset_time" || key == "font" || key == "theme")
                     patch[key] = raw;
@@ -414,8 +429,11 @@ public partial class NotchWindow
 
             var shortcuts = new Dictionary<string, string>(StringComparer.Ordinal);
             foreach (var pair in _studySettingEditors.Where(pair => pair.Key.StartsWith("shortcut:", StringComparison.Ordinal)))
-                shortcuts[pair.Key["shortcut:".Length..]] = pair.Value.Text.Trim();
-            patch["shortcuts"] = shortcuts;
+            {
+                var value = pair.Value.Text.Trim();
+                if (value.Length > 0) shortcuts[pair.Key["shortcut:".Length..]] = value;
+            }
+            if (shortcuts.Count > 0) patch["shortcuts"] = shortcuts;
 
             var result = await _studyBridge.UpdateSettingsAsync(
                 _studyMode.RootDirectory, patch, _studyBridgeLifetime.Token);
