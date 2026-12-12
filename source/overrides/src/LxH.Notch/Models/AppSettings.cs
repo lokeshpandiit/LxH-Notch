@@ -42,4 +42,5 @@ public sealed class AppSettings
     public bool NotesPinned { get; set; }
     public string WeatherLocation { get; set; } = string.Empty;
     public bool MediaVisualizerEnabled { get; set; }
+    public bool ReduceMotion { get; set; }
 }
