@@ -216,8 +216,12 @@ jobs:
           }
           Write-Output 'Clipboard mixed-format/retry/persistence protections, atomic screenshot saving, clipboard-copy retries and physical-pixel region selection validated.'
           $studyBridge = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/StudyControlBridgeService.cs') -Raw
-          foreach ($required in @('Process.GetProcessById(bridge.ProcessId)','bridge.ProcessId <= 0','bridge.Token.Length > 256','bridge.Version != 1','127.0.0.1','TryGetProperty("ok"','TryGetProperty("accepted"','Math.Clamp(result.RemainingSeconds','Math.Clamp(result.ParentBreakLeft')) {
+          foreach ($required in @('Process.GetProcessById(bridge.ProcessId)','bridge.ProcessId <= 0','bridge.Token.Length is < 40 or > 128','bridge.Token.Any(','bridge.Version != 1','127.0.0.1','AllowAutoRedirect = false','UseProxy = false','MaximumMetadataBytes','MaximumResponseBytes','ReadBoundedBodyAsync','SupportedActions.Contains(action)','process.ProcessName','TryGetProperty("ok"','TryGetProperty("accepted"','Math.Clamp(result.RemainingSeconds','Math.Clamp(result.ParentBreakLeft')) {
             if (-not $studyBridge.Contains($required)) { throw "Study bridge ownership or response validation is missing: $required" }
+          }
+          $pythonBridge = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine/study_control_bridge.py') -Raw
+          foreach ($required in @('ready_event.wait(timeout=2.0)','self.ready_event.set()','os.replace(temporary_path, metadata_path)','self._cleanup_lock','self._cleaned','current.get("token"','length > 4096','threading.Thread(')) {
+            if (-not $pythonBridge.Contains($required)) { throw "Study bridge lifecycle or per-instance cleanup safeguard is missing: $required" }
           }
           $studyControls = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudyControls.cs') -Raw
           foreach ($required in @('CancellationTokenSource _studyBridgeLifetime','Closed += (_, _) => DisposeStudyBridge();','_studyBridgeLifetime.Cancel();','status.QuickStudyActive','status.ManualPause','status.ParentBreakLeft','button.IsEnabled = false;','button.IsEnabled = true;','_studyStatusPollInFlight')) {
@@ -264,6 +268,9 @@ jobs:
         run: |
           $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
           python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw') (Join-Path $study 'study_control_bridge.py')
+          $bridgeTest = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/tests/study_control_bridge_selftest.py'
+          python -m py_compile $bridgeTest
+          python $bridgeTest
 
       - name: Test atomic local data recovery
         shell: pwsh

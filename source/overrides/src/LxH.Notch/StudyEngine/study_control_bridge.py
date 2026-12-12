@@ -23,23 +23,67 @@ class _StudyBridgeServer(ThreadingHTTPServer):
         self.actions = dict(actions)
         self.logger = logger
         self.status_provider = status_provider
+        self.metadata_path = None
+        self.ready_event = threading.Event()
+        self.thread = None
+        self._cleanup_lock = threading.Lock()
+        self._cleaned = False
+
+    def service_actions(self):
+        self.ready_event.set()
+
+    def cleanup(self):
+        with self._cleanup_lock:
+            if self._cleaned:
+                return
+            self._cleaned = True
+
+        try:
+            self.shutdown()
+        except Exception:
+            pass
+        try:
+            self.server_close()
+        except Exception:
+            pass
+
+        metadata_path = self.metadata_path
+        if not metadata_path:
+            return
+        try:
+            with open(metadata_path, "r", encoding="utf-8") as stream:
+                current = json.load(stream)
+            if isinstance(current, dict) and hmac.compare_digest(
+                str(current.get("token", "")), self.token
+            ):
+                os.remove(metadata_path)
+        except FileNotFoundError:
+            pass
+        except Exception as exc:
+            try:
+                self.logger("NOTCH BRIDGE CLEANUP ERROR: " + repr(exc))
+            except Exception:
+                pass
 
 
 class _StudyBridgeHandler(BaseHTTPRequestHandler):
     server: _StudyBridgeServer
 
     def log_message(self, fmt, *args):
-        # Avoid noisy console output from the pythonw background process.
         return
 
     def _reply(self, status, payload):
         body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        self.send_response(status)
-        self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Content-Length", str(len(body)))
-        self.send_header("Cache-Control", "no-store")
-        self.end_headers()
-        self.wfile.write(body)
+        try:
+            self.send_response(status)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header("X-Content-Type-Options", "nosniff")
+            self.end_headers()
+            self.wfile.write(body)
+        except (BrokenPipeError, ConnectionResetError, OSError):
+            return
 
     def do_GET(self):
         if self.path != "/status":
@@ -61,7 +105,10 @@ class _StudyBridgeHandler(BaseHTTPRequestHandler):
             return
 
         try:
-            self._reply(200, {"ok": True, "status": provider()})
+            status = provider()
+            if not isinstance(status, dict):
+                raise TypeError("The Study status provider must return a dictionary.")
+            self._reply(200, {"ok": True, "status": status})
         except Exception as exc:
             try:
                 self.server.logger("NOTCH BRIDGE STATUS ERROR: " + repr(exc))
@@ -85,8 +132,12 @@ class _StudyBridgeHandler(BaseHTTPRequestHandler):
                 return
             raw = self.rfile.read(length)
             request = json.loads(raw.decode("utf-8"))
-            supplied = str(request.get("token", ""))
-            action_name = str(request.get("action", ""))
+            if not isinstance(request, dict):
+                raise ValueError("Request body must be a JSON object.")
+            supplied = request.get("token", "")
+            action_name = request.get("action", "")
+            if not isinstance(supplied, str) or not isinstance(action_name, str):
+                raise ValueError("Token and action must be strings.")
         except Exception:
             self._reply(400, {"ok": False, "error": "invalid_request"})
             return
@@ -105,7 +156,9 @@ class _StudyBridgeHandler(BaseHTTPRequestHandler):
                 callback()
             except Exception as exc:
                 try:
-                    self.server.logger("NOTCH BRIDGE ACTION ERROR [" + action_name + "]: " + repr(exc))
+                    self.server.logger(
+                        "NOTCH BRIDGE ACTION ERROR [" + action_name + "]: " + repr(exc)
+                    )
                 except Exception:
                     pass
 
@@ -134,44 +187,46 @@ def start_study_control_bridge(app, actions, logger, status_provider=None):
         logger=logger,
         status_provider=status_provider,
     )
-    port = int(server.server_address[1])
+    server.metadata_path = metadata_path
+
+    thread = threading.Thread(
+        target=server.serve_forever,
+        kwargs={"poll_interval": 0.1},
+        name="LxH-Notch-Study-Bridge",
+        daemon=True,
+    )
+    server.thread = thread
+    thread.start()
+
+    if not server.ready_event.wait(timeout=2.0):
+        server.cleanup()
+        raise RuntimeError("The private Study bridge listener did not become ready.")
 
     metadata = {
         "version": 1,
         "host": "127.0.0.1",
-        "port": port,
+        "port": int(server.server_address[1]),
         "token": token,
         "process_id": os.getpid(),
     }
-    temporary_path = metadata_path + ".tmp"
-    with open(temporary_path, "w", encoding="utf-8") as stream:
-        json.dump(metadata, stream)
-    os.replace(temporary_path, metadata_path)
-
-    thread = threading.Thread(
-        target=server.serve_forever,
-        name="LxH-Notch-Study-Bridge",
-        daemon=True,
-    )
-    thread.start()
-
-    def cleanup():
-        try:
-            server.shutdown()
-            server.server_close()
-        except Exception:
-            pass
-        try:
-            with open(metadata_path, "r", encoding="utf-8") as stream:
-                current = json.load(stream)
-            if current.get("token") == token:
-                os.remove(metadata_path)
-        except Exception:
-            pass
-
-    atexit.register(cleanup)
+    temporary_path = metadata_path + "." + token + ".tmp"
     try:
-        logger("NOTCH CONTROL BRIDGE READY on 127.0.0.1:" + str(port))
+        with open(temporary_path, "x", encoding="utf-8") as stream:
+            json.dump(metadata, stream)
+            stream.flush()
+            os.fsync(stream.fileno())
+        os.replace(temporary_path, metadata_path)
+    except Exception:
+        try:
+            os.remove(temporary_path)
+        except OSError:
+            pass
+        server.cleanup()
+        raise
+
+    atexit.register(server.cleanup)
+    try:
+        logger("NOTCH CONTROL BRIDGE READY on 127.0.0.1:" + str(metadata["port"]))
     except Exception:
         pass
     return server

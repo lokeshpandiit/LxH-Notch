@@ -85,12 +85,14 @@
 
 ## Part 8 — Live Study Bridge & Settings Integration
 
-- [x] Validate bridge metadata version, loopback host, port, token length and owning Study process PID before connecting
+- [x] Validate bridge metadata version, loopback host, port, token format/size and owning Python Study process PID before connecting
+- [x] Disable HTTP redirects, cookies and proxy use; cap bridge metadata/response sizes and accept only known Study commands
 - [x] Validate authenticated status/command response payloads instead of treating any HTTP success as a confirmed command
 - [x] Bound timer and Parent Break values received from the companion process before displaying them
 - [x] Display live Break, Quick Study, manual pause and Parent Break state in the Notch status area
 - [x] Cancel in-flight polling and command requests when the Notch closes; prevent overlapping one-second polls and disable the clicked command during submission
-- [ ] Verify the original Study engine publishes the bridge only after its Tk UI is ready and removes stale metadata on normal shutdown/crash recovery
+- [x] Publish bridge metadata only after the listener is ready; use unique temporary files and token-matched cleanup so an old instance cannot remove a newer instance's metadata
+- [ ] Verify stale metadata is removed after normal shutdown and crash recovery reconnects on the next Study launch
 - [ ] Verify each supported command against the original Study callbacks without changing timer cycles, 6 AM reset, F9/F10, blockers, hosts restoration, watchdog, tasks, records or password flows
 - [ ] Complete settings audit: ensure all existing Study settings and Notch preferences are exposed, persisted, and applied without rewriting original config/state keys
 - [ ] Verify status reconnection after Study Mode restarts and graceful disconnected state when it is closed
@@ -106,6 +108,17 @@
 - [x] Apply the additive Study bridge patch through an atomic replacement while preserving the original Study script backup
 - [x] Add a dependency-free .NET self-test for atomic writes, backup recovery, quarantine, restore and clear behaviour
 - [ ] Target-PC verification: simulate an interrupted save, verify .bak recovery, check the corrupt-file copy, and confirm Clear removes private history and its backup
+
+## Part 10 — Study Bridge Reliability
+
+- [x] Start the authenticated listener and wait until its request loop is ready before publishing metadata
+- [x] Use unique metadata temporary files, flush before atomic replace, and remove metadata only when its token still belongs to the exiting process
+- [x] Reject malformed/non-object commands, non-string token/action values, oversized bodies and invalid status-provider payloads
+- [x] Keep all Study callbacks on Tk's main thread through `app.after`; HTTP worker threads never run UI callbacks directly
+- [x] Reject unrelated process IDs, malformed tokens, unexpected bridge actions and oversized metadata/HTTP responses in the Notch client
+- [x] Disable HTTP redirects, cookies and proxy use for the localhost authenticated bridge
+- [x] Add dependency-free localhost integration tests for authentication, status, command queueing, malformed/oversized requests, provider errors and overlapping Study instances
+- [ ] Target-PC verification: restart Study Mode while Notch stays open; verify reconnection, each control callback, Parent Break and status without changing original timer/blocker behaviour
 
 ## Release gate
 

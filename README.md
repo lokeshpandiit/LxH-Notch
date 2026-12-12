@@ -36,7 +36,7 @@ The core shell includes:
 
 The Study tab launches the original Python Study Mode engine as a separate companion. The original timer, blocker, watchdog, Parent Break, shortcuts, tasks, password workflows and daily records remain owned by that engine. The maintained Notch integration adds a local control bridge and status polling.
 
-The launcher prefers an existing `C:\\LxH_One_SlatePro` installation and does not overwrite its config, timer state, tasks, records or startup settings. On a fresh setup, the Study Engine scripts, offline Python runtime and dependencies are embedded in the app and extracted locally; a separate Python installation and first-run package download are not required. Windows still requests Administrator consent for the Study companion because hosts-file blocking and cleanup require elevated rights. The Notch shell itself runs asInvoker.
+The launcher prefers an existing `C:\\LxH_One_SlatePro` installation and does not overwrite its config, timer state, tasks, records or startup settings. The localhost bridge publishes metadata only after its listener is ready, authenticates requests, limits payload sizes, and uses per-instance token checks so an older Study process cannot clear a newer process's connection file. On a fresh setup, the Study Engine scripts, offline Python runtime and dependencies are embedded in the app and extracted locally; a separate Python installation and first-run package download are not required. Windows still requests Administrator consent for the Study companion because hosts-file blocking and cleanup require elevated rights. The Notch shell itself runs asInvoker.
 
 ## Runtime and installer
 
@@ -47,7 +47,7 @@ The launcher prefers an existing `C:\\LxH_One_SlatePro` installation and does no
 
 ## Validation
 
-GitHub Actions validates the pinned source archive, applies the maintained source overlay, checks the core Notch XAML and settings, runs a dependency-free atomic-storage recovery self-test, validates the bundled Study Python scripts, builds the WPF app, publishes the self-contained Windows x64 executable, compiles the installer and smoke-tests per-user installation/uninstallation.
+GitHub Actions validates the pinned source archive, applies the maintained source overlay, checks the core Notch XAML and settings, runs dependency-free atomic-storage and localhost Study-bridge integration self-tests, validates the bundled Study Python scripts, builds the WPF app, publishes the self-contained Windows x64 executable, compiles the installer and smoke-tests per-user installation/uninstallation.
 
 Automated CI cannot verify real pointer feel, screen scaling, physical multi-monitor behaviour, media providers, microphone availability or the Study companion's privileged blocking/recovery behaviour. These still need end-to-end checks on the target Windows 11 laptop before calling the build a stable release.
 
