@@ -50,7 +50,13 @@ public partial class NotchWindow
             return;
         }
 
-        var energy = levels.Length == 0 ? 0 : levels.Skip(1).Average();
+        var energy = 0d;
+        if (levels.Length > 1)
+        {
+            for (var index = 1; index < levels.Length; index++)
+                energy += levels[index];
+            energy /= levels.Length - 1;
+        }
         energy = Math.Clamp(energy, 0, 1);
         _smoothedMusicEnergy = (_smoothedMusicEnergy * 0.78) + (energy * 0.22);
         var beat = Math.Pow(_smoothedMusicEnergy, 0.72);
