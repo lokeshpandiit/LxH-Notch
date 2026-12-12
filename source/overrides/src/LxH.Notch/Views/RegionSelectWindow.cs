@@ -1,14 +1,26 @@
 using DrawingRectangle = System.Drawing.Rectangle;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Shapes;
-using System.Windows.Controls;
+using LxH.Notch.Services;
 
 namespace LxH.Notch.Views;
 
 internal sealed class RegionSelectWindow : Window
 {
+    [StructLayout(LayoutKind.Sequential)]
+    private struct PhysicalPoint
+    {
+        public int X;
+        public int Y;
+    }
+
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool GetPhysicalCursorPos(out PhysicalPoint point);
+
     private readonly Canvas _canvas = new();
     private readonly System.Windows.Shapes.Rectangle _selection = new()
     {
@@ -18,6 +30,7 @@ internal sealed class RegionSelectWindow : Window
         Visibility = Visibility.Collapsed
     };
     private Point _start;
+    private Point _startPixels;
     private bool _selecting;
 
     public DrawingRectangle? SelectedPixels { get; private set; }
@@ -50,6 +63,7 @@ internal sealed class RegionSelectWindow : Window
     private void BeginSelection(object sender, MouseButtonEventArgs e)
     {
         _start = e.GetPosition(this);
+        _startPixels = GetPhysicalScreenPosition(_start);
         _selecting = true;
         _selection.Visibility = Visibility.Visible;
         _selection.Width = 0;
@@ -79,24 +93,23 @@ internal sealed class RegionSelectWindow : Window
         ReleaseMouseCapture();
 
         var current = e.GetPosition(this);
-        var width = Math.Abs(current.X - _start.X);
-        var height = Math.Abs(current.Y - _start.Y);
-        if (width < 4 || height < 4)
+        var visualWidth = Math.Abs(current.X - _start.X);
+        var visualHeight = Math.Abs(current.Y - _start.Y);
+        if (visualWidth < 4 || visualHeight < 4)
         {
             DialogResult = false;
             Close();
             return;
         }
 
-        // Convert each endpoint independently into physical desktop pixels. This
-        // respects negative virtual-screen origins and the active window DPI better
-        // than multiplying a virtual coordinate by one monitor's scale factor.
-        var startPixels = PointToScreen(_start);
-        var endPixels = PointToScreen(current);
-        var pixelLeft = (int)Math.Round(Math.Min(startPixels.X, endPixels.X));
-        var pixelTop = (int)Math.Round(Math.Min(startPixels.Y, endPixels.Y));
-        var pixelWidth = (int)Math.Round(Math.Abs(endPixels.X - startPixels.X));
-        var pixelHeight = (int)Math.Round(Math.Abs(endPixels.Y - startPixels.Y));
+        // Use Win32's physical cursor coordinates for both endpoints. This avoids
+        // converting one virtual-desktop DIP rectangle with only the primary
+        // monitor's scale factor when the selection crosses mixed-DPI monitors.
+        var endPixels = GetPhysicalScreenPosition(current);
+        var pixelLeft = (int)Math.Round(Math.Min(_startPixels.X, endPixels.X));
+        var pixelTop = (int)Math.Round(Math.Min(_startPixels.Y, endPixels.Y));
+        var pixelWidth = (int)Math.Round(Math.Abs(endPixels.X - _startPixels.X));
+        var pixelHeight = (int)Math.Round(Math.Abs(endPixels.Y - _startPixels.Y));
 
         if (pixelWidth < 2 || pixelHeight < 2)
         {
@@ -105,8 +118,25 @@ internal sealed class RegionSelectWindow : Window
             return;
         }
 
-        SelectedPixels = new DrawingRectangle(pixelLeft, pixelTop, pixelWidth, pixelHeight);
+        var region = new DrawingRectangle(pixelLeft, pixelTop, pixelWidth, pixelHeight);
+        if (!ScreenshotCaptureService.GetVirtualScreenBounds().Contains(region))
+        {
+            DialogResult = false;
+            Close();
+            return;
+        }
+
+        SelectedPixels = region;
         DialogResult = true;
         Close();
+    }
+
+    private Point GetPhysicalScreenPosition(Point fallbackLocalPoint)
+    {
+        if (GetPhysicalCursorPos(out var physical))
+            return new Point(physical.X, physical.Y);
+
+        var fallback = PointToScreen(fallbackLocalPoint);
+        return new Point(Math.Round(fallback.X), Math.Round(fallback.Y));
     }
 }
