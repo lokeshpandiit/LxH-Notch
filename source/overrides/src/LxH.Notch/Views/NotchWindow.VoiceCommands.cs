@@ -77,6 +77,8 @@ public partial class NotchWindow
             case "open launcher": NavigateToPage(8); break;
             case "open notifications": NavigateToPage(9); break;
             case "open voice commands": NavigateToPage(10); break;
+            case "open calendar": NavigateToPage(12); break;
+            case "open weather": NavigateToPage(13); break;
             case "take screenshot":
                 NavigateToPage(7);
                 CaptureFullScreen_Click(this, new RoutedEventArgs());
