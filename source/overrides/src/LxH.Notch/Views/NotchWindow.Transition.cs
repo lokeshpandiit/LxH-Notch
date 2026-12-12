@@ -17,6 +17,11 @@ public partial class NotchWindow
     /// </summary>
     private void AnimateNotchTransition(bool expand)
     {
+        if (_settings.ReduceMotion)
+        {
+            ApplyNotchTransitionImmediately(expand);
+            return;
+        }
         var reversing = _notchTransitionTimer is not null;
         var startLeft = Left;
         var startTop = Top;
@@ -97,6 +102,31 @@ public partial class NotchWindow
         };
 
         timer.Start();
+    }
+
+
+    private void ApplyNotchTransitionImmediately(bool expand)
+    {
+        StopNotchTransition();
+        var virtualLeft = SystemParameters.VirtualScreenLeft;
+        var virtualTop = SystemParameters.VirtualScreenTop;
+        var virtualWidth = Math.Max(1, SystemParameters.VirtualScreenWidth);
+        var virtualHeight = Math.Max(1, SystemParameters.VirtualScreenHeight);
+        var targetWidth = Math.Clamp(expand ? 620d : _settings.NotchWidth, 1d, virtualWidth);
+        var targetHeight = Math.Clamp(expand ? 430d : _settings.NotchHeight, 1d, virtualHeight);
+        var anchorX = Left + Width / 2d;
+
+        _expanded = expand;
+        Width = targetWidth;
+        Height = targetHeight;
+        Left = Math.Clamp(anchorX - targetWidth / 2d, virtualLeft, virtualLeft + virtualWidth - targetWidth);
+        Top = Math.Clamp(Top, virtualTop, virtualTop + virtualHeight - targetHeight);
+        CompactView.Visibility = expand ? Visibility.Collapsed : Visibility.Visible;
+        ExpandedView.Visibility = expand ? Visibility.Visible : Visibility.Collapsed;
+        CompactView.Opacity = expand ? 0d : 1d;
+        ExpandedView.Opacity = expand ? 1d : 0d;
+        Shell.CornerRadius = new CornerRadius(Math.Min((expand ? 54d : Height) / 2d, 30d));
+        ApplyAppTheme();
     }
 
     private static double Lerp(double from, double to, double amount) =>
