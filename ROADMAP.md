@@ -153,8 +153,11 @@
 - [x] Validate ranges, time formats, non-overlapping schedule slots, list lengths, unique shortcuts and supported keys before saving
 - [x] Apply settings through the original Study process, preserving elapsed time in the current normal phase and used Parent Break allowance; completed/Exit Today sessions cannot re-enable blockers
 - [x] Add grouped Study settings editors for Timer/Cycle, Websites & Apps, Schedule, Shortcuts, Appearance and Security note in the Study page
+- [x] Protect unsaved Study editor changes from automatic refresh and require confirmation before discarding them on manual reload
+- [x] Refresh Study settings after bridge reconnection and periodically while the Study Control Center is open; use slower refresh cadence in Low Resource mode
 - [x] Organize Accessibility & Performance settings with Reduced Motion and Balanced/Low Resource profiles
 - [x] Adapt CPU/RAM, media, Study status, system detail, screen-time and clipboard polling for expanded, compact and hidden states
+- [x] Keep the screen-time sampler stopped when opt-in tracking is disabled and align active sampling with the selected performance profile
 - [x] Reduce music UI allocations and lower audio FFT frequency in Low Resource mode
 - [x] Debounce monitor topology changes and re-clamp the Notch when it returns from tray
 - [ ] Target-PC validation of each Study settings field, blocker application, timer preservation, Parent Break allowance and password/exit workflows
