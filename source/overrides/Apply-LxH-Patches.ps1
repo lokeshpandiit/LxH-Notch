@@ -43,12 +43,73 @@ function Replace-RegexExactlyOnce {
 # Upgrade the WPF app to the latest supported LTS target. The immutable source archive stays pinned.
 $projectFile = Join-Path $project 'LxH.Notch.csproj'
 Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</TargetFramework>' -New '<TargetFramework>net10.0-windows</TargetFramework>' -Description '.NET 10 LTS target framework'
+Replace-RegexExactlyOnce -Path $projectFile -Pattern '(?s)<ItemGroup>\s*<Content Include="StudyEngine\\\*\*\\\*">.*?</ItemGroup>' -Replacement @'
+  <ItemGroup>
+    <EmbeddedResource Include="StudyEngineBundle.zip">
+      <LogicalName>LxH.Notch.StudyEngineBundle.zip</LogicalName>
+    </EmbeddedResource>
+  </ItemGroup>
+'@ -Description 'Embed the complete Study Engine bundle into the app executable'
+
 $settingsService = Join-Path $project 'Services/SettingsService.cs'
 Replace-ExactlyOnce -Path $settingsService -Old 'public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' -New ('public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' + [Environment]::NewLine + '    public string NotificationsPath => Path.Combine(DataDirectory, "notifications.json");') -Description 'Persistent local notifications path'
 
 
 # Compile fix: C# does not permit a null-coalescing expression as a bare statement.
 $studyService = Join-Path $project 'Services/StudyModeService.cs'
+Replace-ExactlyOnce -Path $studyService -Old 'private readonly string _bundledDirectory = Path.Combine(AppContext.BaseDirectory, "StudyEngine");' -New 'private string _bundledDirectory => EmbeddedStudyBundleExtractor.EnsureExtracted();' -Description 'Read Study files from embedded resource'
+Replace-ExactlyOnce -Path $studyService -Old '    private string VenvDirectory => Path.Combine(RootDirectory, ".venv");' -New '    private string RuntimeDirectory => Path.Combine(RootDirectory, "Runtime");' -Description 'Use bundled Python runtime directory'
+Replace-ExactlyOnce -Path $studyService -Old '    private string PythonExe => Path.Combine(VenvDirectory, "Scripts", "python.exe");' -New '    private string PythonExe => Path.Combine(RuntimeDirectory, "python.exe");' -Description 'Use bundled Python executable'
+Replace-ExactlyOnce -Path $studyService -Old '    private string PythonwExe => Path.Combine(VenvDirectory, "Scripts", "pythonw.exe");' -New '    private string PythonwExe => Path.Combine(RuntimeDirectory, "pythonw.exe");' -Description 'Use bundled Python windowless executable'
+Replace-ExactlyOnce -Path $studyService -Old '    private string RequirementsMarker => Path.Combine(VenvDirectory, ".lxh-requirements-installed");' -New '' -Description 'Remove first-run package marker'
+
+Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    public async Task PrepareAsync\(IProgress<string>\? progress = null, CancellationToken cancellationToken = default\)\s*\{.*?\n    \}' -Replacement @'
+    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        if (UsesExistingInstallation)
+        {
+            progress?.Report("Existing Study installation detected; its config, timer state, tasks and startup settings remain untouched.");
+            return Task.CompletedTask;
+        }
+
+        progress?.Report("Extracting the built-in Study Engine and Python runtime…");
+        CopyMissingEngineFiles();
+        Directory.CreateDirectory(RootDirectory);
+
+        if (!File.Exists(PythonExe) || !File.Exists(PythonwExe))
+            throw new InvalidOperationException("The built-in Study Python runtime is incomplete. Reinstall the LxH Notch executable.");
+
+        File.WriteAllText(Path.Combine(RootDirectory, "python_path.txt"), PythonwExe, Encoding.UTF8);
+        progress?.Report("Built-in Python runtime and Study packages are ready. No separate Python download is required.");
+        return Task.CompletedTask;
+    }
+'@ -Description 'Prepare Study Mode from embedded runtime without network downloads'
+
+Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    private void CopyMissingEngineFiles\(\)\s*\{.*?\n    \}' -Replacement @'
+    private void CopyMissingEngineFiles()
+    {
+        var bundledDirectory = _bundledDirectory;
+        if (!Directory.Exists(bundledDirectory))
+            throw new DirectoryNotFoundException("The embedded Study Engine bundle could not be extracted.");
+
+        Directory.CreateDirectory(RootDirectory);
+        foreach (var source in Directory.EnumerateFiles(bundledDirectory, "*", SearchOption.AllDirectories))
+        {
+            var relative = Path.GetRelativePath(bundledDirectory, source);
+            if (relative.Equals(".lxh-bundle-ready", StringComparison.OrdinalIgnoreCase))
+                continue;
+
+            var destination = Path.Combine(RootDirectory, relative);
+            if (File.Exists(destination)) continue;
+
+            var directory = Path.GetDirectoryName(destination);
+            if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
+            File.Copy(source, destination, overwrite: false);
+        }
+    }
+'@ -Description 'Copy bundled runtime without overwriting existing user files'
+
 Replace-ExactlyOnce -Path $studyService -Old '        Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -New '        using var watchdogProcess = Process.Start(start) ?? throw new InvalidOperationException("Windows Script Host did not start the Study watchdog.");' -Description 'Study watchdog Process.Start compile fix'
 
 # The Study companion changes the Windows hosts file, so launch only its watchdog elevated.
