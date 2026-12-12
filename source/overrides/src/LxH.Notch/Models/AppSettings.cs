@@ -22,4 +22,7 @@ public sealed class AppSettings
     public bool HasSavedNotchPosition { get; set; }
     public double NotchLeft { get; set; }
     public double NotchTop { get; set; }
+
+    public bool BatteryAlertsEnabled { get; set; } = true;
+    public bool NotesPinned { get; set; }
 }
