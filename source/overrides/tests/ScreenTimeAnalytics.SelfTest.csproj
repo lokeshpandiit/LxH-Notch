@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="ScreenTimeAnalytics.Program.cs" />
+    <Compile Include="../src/LxH.Notch/Services/AtomicFileStorage.cs" Link="AtomicFileStorage.cs" />
+    <Compile Include="../src/LxH.Notch/Services/ScreenTimeService.cs" Link="ScreenTimeService.cs" />
+    <Compile Include="../src/LxH.Notch/Services/SystemDetailService.cs" Link="SystemDetailService.cs" />
+  </ItemGroup>
+</Project>

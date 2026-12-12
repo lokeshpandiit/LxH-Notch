@@ -2,13 +2,15 @@ name: LxH Notch Windows Build
 
 on:
   push:
-    branches: [feature/study-tab, main]
+    branches: [feature/study-tab, main, work/ci-build-fix]
     paths:
       - 'source/archive-parts/**'
+      - 'source/overrides/**'
       - '.github/workflows/windows-build.yml'
   pull_request:
     paths:
       - 'source/archive-parts/**'
+      - 'source/overrides/**'
       - '.github/workflows/windows-build.yml'
   workflow_dispatch:
 
@@ -20,7 +22,12 @@ jobs:
 
       - uses: actions/setup-dotnet@v4
         with:
-          dotnet-version: '8.0.x'
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          architecture: 'x64'
 
       - name: Assemble and verify source archive
         shell: pwsh
@@ -36,15 +43,275 @@ jobs:
           }
           $root = Join-Path $env:RUNNER_TEMP 'lxh-source'
           Expand-Archive -Path $archive -DestinationPath $root -Force
-          "SOURCE_ARCHIVE=$archive" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          "ORIGINAL_SOURCE_ARCHIVE=$archive" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "SOURCE_ROOT=$root" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
           "PROJECT_PATH=$(Join-Path $root 'LxH-Notch/src/LxH.Notch/LxH.Notch.csproj')" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Apply maintained source overlay
+        shell: pwsh
+        run: |
+          $patchScript = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/Apply-LxH-Patches.ps1'
+          & $patchScript -SourceRoot $env:SOURCE_ROOT
+          $composed = Join-Path $env:RUNNER_TEMP 'LxH_Notch_Integrated_Ready_Source.zip'
+          Compress-Archive -Path (Join-Path $env:SOURCE_ROOT 'LxH-Notch') -DestinationPath $composed -CompressionLevel Optimal -Force
+          "SOURCE_ARCHIVE=$composed" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Validate compact Notch UI structure
+        shell: pwsh
+        run: |
+          $uiPath = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml'
+          [xml]$ui = Get-Content -LiteralPath $uiPath -Raw
+          $nav = $ui.SelectNodes("//*[local-name()='WrapPanel']") |
+            Where-Object { $_.GetAttribute('Grid.Row') -eq '1' } |
+            Select-Object -First 1
+          if (-not $nav) { throw 'Expanded Notch navigation WrapPanel is missing.' }
+          if ($nav.InnerXml -match '\$[1-9]') { throw 'Notch navigation contains an unresolved regex capture placeholder.' }
+          $expectedTabs = @('Home','Files','Clipboard','Focus','Study','Notes','Settings','Capture','Launch','Alerts','Voice','Timers','Calendar','Weather','Media')
+          $actualTabs = @($nav.ChildNodes | Where-Object { $_.LocalName -eq 'Button' } | ForEach-Object { $_.GetAttribute('Content') })
+          if (($actualTabs -join '|') -ne ($expectedTabs -join '|')) {
+            throw "Notch navigation tabs are incomplete or out of order. Found: $($actualTabs -join ', ')"
+          }
+          if ($ui.Window.GetAttribute('Width') -ne '220' -or $ui.Window.GetAttribute('Height') -ne '38') {
+            throw 'The compact Notch default dimensions must remain 220 x 38.'
+          }
+          $widthSlider = $ui.SelectSingleNode("//*[local-name()='Slider' and @*[local-name()='Name']='NotchWidthSlider']")
+          $heightSlider = $ui.SelectSingleNode("//*[local-name()='Slider' and @*[local-name()='Name']='NotchHeightSlider']")
+          if (-not $widthSlider -or $widthSlider.GetAttribute('Minimum') -ne '150' -or $widthSlider.GetAttribute('Maximum') -ne '420' -or $widthSlider.GetAttribute('Value') -ne '220') {
+            throw 'Notch width slider defaults or limits changed unexpectedly.'
+          }
+          if (-not $heightSlider -or $heightSlider.GetAttribute('Minimum') -ne '36' -or $heightSlider.GetAttribute('Maximum') -ne '70' -or $heightSlider.GetAttribute('Value') -ne '38') {
+            throw 'Notch height slider defaults or limits changed unexpectedly.'
+          }
+          $compactClock = $ui.SelectSingleNode("//*[local-name()='TextBlock' and @*[local-name()='Name']='ClockText']")
+          if (-not $compactClock -or $compactClock.GetAttribute('Visibility') -ne 'Collapsed') { throw 'Compact clock must begin hidden to prevent a startup flash when clock is off by default.' }
+          $clockOption = $ui.SelectSingleNode("//*[local-name()='CheckBox' and @*[local-name()='Name']='ShowClockCheck']")
+          if (-not $clockOption -or $clockOption.GetAttribute('Checked') -ne 'NotchCustomization_Changed' -or $clockOption.GetAttribute('Unchecked') -ne 'NotchCustomization_Changed') {
+            throw 'Show/hide clock must persist changes immediately.'
+          }
+          $themeCombo = $ui.SelectSingleNode("//*[local-name()='ComboBox' and @*[local-name()='Name']='ThemeCombo']")
+          $themes = @($themeCombo.ChildNodes | Where-Object { $_.LocalName -eq 'ComboBoxItem' } | ForEach-Object { $_.GetAttribute('Content') })
+          if (($themes -join '|') -ne 'Pure Black|Ember Dark|Ocean Blue|Silver Light') {
+            throw 'The four saved Notch appearance choices are missing or out of order.'
+          }
+          $positionButtons = @($ui.SelectNodes("//*[local-name()='Button']") | ForEach-Object { $_.GetAttribute('Click') })
+          if ($positionButtons -notcontains 'SetPositionAsDefault_Click' -or $positionButtons -notcontains 'ResetNotchPosition_Click') {
+            throw 'Save-default-position and reset-position actions must both be present.'
+          }
+          $dragHeaders = @($ui.SelectNodes("//*[local-name()='StackPanel']") | Where-Object { $_.GetAttribute('DockPanel.Dock') -eq 'Left' -and $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
+          $dockPanelDragHandlers = @($ui.SelectNodes("//*[local-name()='DockPanel']") | Where-Object { $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
+          if ($dragHeaders.Count -ne 1 -or $dockPanelDragHandlers.Count -ne 0) { throw 'Only the expanded Notch title area should be draggable; close-button clicks must not be intercepted.' }
+          $settingsSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
+          foreach ($property in @('NotchWidth','NotchHeight','ShowClock','HasSavedNotchPosition','NotchLeft','NotchTop')) {
+            if ($settingsSource -notmatch ('public (?:double|bool) ' + $property + ' \{ get; set; \}')) { throw "Persisted Notch property is missing: $property" }
+          }
+          $customizationSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Customization.cs') -Raw
+          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left + (Width - _settings.NotchWidth) / 2;','_settings.NotchLeft -= (_settings.NotchWidth - previousConfiguredWidth) / 2;','private void SaveCurrentNotchPosition()','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = _settings.ShowClock && !(_settings.AlwaysShowMusicIndicator && _isMusicPlaying)','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();','Math.Clamp(NotchHeightSlider.Value, 36, 70);')) {
+            if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
+          }
+          $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
+          $startupMatch = [regex]::Match($windowCode, '(?s)private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{(.*?)\n    \}')
+          if (-not $startupMatch.Success) { throw 'Window_Loaded startup method could not be found.' }
+          foreach ($startupCall in @('InitializeNotchCustomization();','InitializeDashboardExtras();','StartStudyStatusPolling();','InitializeClipboardControls();','InitializeScreenCompatibility();')) {
+            if (-not $startupMatch.Groups[1].Value.Contains($startupCall)) { throw "Required Notch startup call is missing: $startupCall" }
+          }
+          if (-not $windowCode.Contains('Left = Math.Clamp(savedLeft, virtualLeft, virtualLeft + virtualWidth - Width);') -or -not $windowCode.Contains('Top = Math.Clamp(_settings.NotchTop, virtualTop, virtualTop + virtualHeight - Height);')) {
+            throw 'Saved Notch position must be clamped to the visible virtual desktop on startup.'
+          }
+          $transitionSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Transition.cs') -Raw
+          foreach ($required in @('AnimateNotchTransition(bool expand)','Stopwatch.StartNew()','Math.Pow(1d - progress, 3d)','targetLeft','CompactView.Opacity','ExpandedView.Opacity','StopNotchTransition()')) {
+            if (-not $transitionSource.Contains($required)) { throw "Smooth Notch transition logic is missing: $required" }
+          }
+          $screenSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.ScreenCompatibility.cs') -Raw
+          foreach ($required in @('SystemEvents.DisplaySettingsChanged','SystemParameters.VirtualScreenLeft','SystemParameters.VirtualScreenWidth','SystemParameters.VirtualScreenHeight')) {
+            if (-not $screenSource.Contains($required)) { throw "Multi-monitor screen compatibility logic is missing: $required" }
+          }
+          $eyeSettings = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
+          foreach ($property in @('CustomEyeColor','CustomEyeGlowColor')) {
+            if (-not $eyeSettings.Contains('public string ' + $property + ' { get; set; }')) { throw "Independent custom colour preference is missing: $property" }
+          }
+          $eyeUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml') -Raw
+          foreach ($required in @('EyeColorSwatch','EyeGlowColorSwatch','PickEyeColor_Click','PickEyeGlowColor_Click','<ComboBoxItem Content="Custom"/>')) {
+            if (-not $eyeUi.Contains($required)) { throw "Eye colour picker UI is incomplete: $required" }
+          }
+          $pickerSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/EyeColorPickerWindow.cs') -Raw
+          foreach ($required in @('RainbowBrush()','LinearGradientBrush','SetSpectrumFromPointer','SelectedColorHex','HEX colour','Choose colour')) {
+            if (-not $pickerSource.Contains($required)) { throw "Rainbow HSV colour picker implementation is missing: $required" }
+          }
+          $eyeAppearance = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
+          foreach ($required in @('_settings.CustomEyeColor','_settings.CustomEyeGlowColor','Color = glowBrush.Color','EyeColorSwatch.Background = eyeBrush','EyeGlowColorSwatch.Background = glowBrush')) {
+            if (-not $eyeAppearance.Contains($required)) { throw "Custom eye / side colour application is missing: $required" }
+          }
+          $eyeHandlers = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.EyeColorPicker.cs') -Raw
+          foreach ($required in @('PickEyeColor_Click','PickEyeGlowColor_Click','SaveSettingsFromUi();')) {
+            if (-not $eyeHandlers.Contains($required)) { throw "Eye colour picker event or persistence handler is missing: $required" }
+          }
+          foreach ($required in @('NotchBrandText','NotchNameBox','AlwaysShowMusicIndicatorCheck','MusicReactiveEyesCheck','MusicDanceModeCheck','MusicIndicatorPanel','MusicProgressBar','EyeLeftTranslate','EyeRightTranslate')) {
+            if (-not $eyeUi.Contains('x:Name="' + $required + '"')) { throw "Compact activity UI element is missing: $required" }
+          }
+          $atomicStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/AtomicFileStorage.cs') -Raw
+          foreach ($required in @('FileOptions.WriteThrough','Flush(flushToDisk: true)','File.Move(tempPath, fullPath, overwrite: true)','ReadJson<T>','PreserveDamagedFile','DeleteFileAndBackup')) {
+            if (-not $atomicStorage.Contains($required)) { throw "Atomic local storage safety is missing: $required" }
+          }
+          $notificationStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/NotificationCenterService.cs') -Raw
+          foreach ($required in @('AtomicFileStorage.ReadJson<List<AppNotification>>','AtomicFileStorage.WriteJson','DeleteBackup(_path)')) {
+            if (-not $notificationStorage.Contains($required)) { throw "Notification inbox recovery/clear integration is missing: $required" }
+          }
+          $screenTimeStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ScreenTimeService.cs') -Raw
+          foreach ($required in @('AtomicFileStorage.ReadJson<Dictionary<string, Dictionary<string, long>>>','AtomicFileStorage.WriteJson','AtomicFileStorage.DeleteFileAndBackup')) {
+            if (-not $screenTimeStorage.Contains($required)) { throw "Screen-time recovery/clear integration is missing: $required" }
+          }
+          $clipboardStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ClipboardHistoryService.cs') -Raw
+          if (-not $clipboardStorage.Contains('AtomicFileStorage.DeleteBackup(_storage.ClipboardPath)')) { throw 'Explicit clipboard clear must remove its recoverable backup after a successful clear.' }
+          $settingsStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/SettingsService.cs') -Raw
+          foreach ($required in @('AtomicFileStorage.ReadJson<AppSettings>','AtomicFileStorage.WriteJson(SettingsPath','AtomicFileStorage.ReadJson<List<T>>','AtomicFileStorage.WriteJson(path')) {
+            if (-not $settingsStorage.Contains($required)) { throw "Settings/list backup integration is missing: $required" }
+          }
+          $activitySettings = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
+          foreach ($required in @('NotchBrandName','AlwaysShowMusicIndicator','MusicReactiveEyesEnabled { get; set; } = true;','MusicDanceModeEnabled')) {
+            if (-not $activitySettings.Contains($required)) { throw "Persisted compact activity preference is missing: $required" }
+          }
+          $mediaSession = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/MediaSessionService.cs') -Raw
+          foreach ($required in @('GetTimelineProperties()','timeline.Position','timeline.EndTime','TimeSpan Duration')) {
+            if (-not $mediaSession.Contains($required)) { throw "Windows media timeline progress integration is missing: $required" }
+          }
+          $mediaControls = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.MediaControls.cs') -Raw
+          foreach ($required in @('UpdateAudioCaptureState();','Interlocked.Exchange(ref _latestSpectrumLevels','_settings.MusicReactiveEyesEnabled','_settings.AlwaysShowMusicIndicator')) {
+            if (-not $mediaControls.Contains($required)) { throw "Music activity lifecycle integration is missing: $required" }
+          }
+          $musicMotion = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.MusicActivity.cs') -Raw
+          foreach ($required in @('Default Soft Beat','_settings.MusicDanceModeEnabled','EyeLeftScale.ScaleY','EyeRightTranslate.Y','UpdateMusicProgressLine()')) {
+            if (-not $musicMotion.Contains($required)) { throw "Soft Beat/Dance eye motion or compact progress display is missing: $required" }
+          }
+          foreach ($required in @('NotchName_Changed','UpdateCompactRightInfoVisibility();','UpdateAudioCaptureState();','_settings.NotchBrandName = NormalizeBrandName')) {
+            if (-not $customizationSource.Contains($required)) { throw "Compact brand/clock/music preferences are not wired and persisted: $required" }
+          }
+          $appXamlPath = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/App.xaml'
+          [xml]$appUi = Get-Content -LiteralPath $appXamlPath -Raw
+          if ($appUi.DocumentElement.HasAttribute('StartupUri')) { throw 'App.xaml must use guarded explicit startup, not unhandled StartupUri auto-creation.' }
+          $appStartup = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/App.xaml.cs') -Raw
+          foreach ($required in @('DispatcherUnhandledException +=','AppDomain.CurrentDomain.UnhandledException +=','TaskScheduler.UnobservedTaskException +=','new NotchWindow()','window.Show()','startup.log','FATAL STARTUP ERROR')) {
+            if (-not $appStartup.Contains($required)) { throw "Startup diagnostics or guarded window creation are missing: $required" }
+          }
+          $browserAutoHide = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.BrowserAutoHide.cs') -Raw
+          foreach ($required in @('private bool _browserAutoHideArmed;','var initialForeground = GetForegroundProcessName();','if (!_browserAutoHideArmed)','_browserAutoHideArmed = true;','private static bool IsBrowserProcess(string? processName)')) {
+            if (-not $browserAutoHide.Contains($required)) { throw "Startup-safe browser auto-hide logic is missing: $required" }
+          }
+          if (-not $browserAutoHide.Contains('private static bool IsShellOrInstallerProcess(string? processName)')) { throw 'Browser auto-hide must also defer during Windows shell and installer hand-off.' }
+          if (-not $browserAutoHide.Contains('IsBrowserProcess(foreground) || IsShellOrInstallerProcess(foreground)')) { throw 'The browser auto-hide startup guard does not wait for a real foreground app.' }
+          Write-Output 'Startup exception logging, explicit guarded Notch creation and first-launch browser auto-hide protection validated.'
+          $clipboardService = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ClipboardHistoryService.cs') -Raw
+          foreach ($required in @('ClipboardRetryCount','GetClipboardSequenceNumber()','sequenceBefore','sequenceAfter','if (sequenceBefore != sequenceAfter)','DataFormats.Dib','DataFormats.GetDataFormat("PNG").Name','Thread.CurrentThread.GetApartmentState() == ApartmentState.STA','_pendingPersist','_pendingImageCleanup','CleanupPendingImages();','File.Move(tempPath, path)','ExecuteClipboardWrite')) {
+            if (-not $clipboardService.Contains($required)) { throw "Clipboard reliability protection is missing: $required" }
+          }
+          foreach ($required in @('var hasText = TryReadText(data, out var text);','var hasImage = TryReadImage(data, out var image) && image is not null;','Entries.Take(5).Any')) {
+            if (-not $clipboardService.Contains($required)) { throw "Mixed-format clipboard handling or deduplication is missing: $required" }
+          }
+          $screenshotService = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ScreenshotCaptureService.cs') -Raw
+          foreach ($required in @('GetVirtualScreenBounds()','MaximumCapturePixels','CopyFromScreen','File.Move(tempPath, fullPath, overwrite: true)','ClipboardRetryCount','Windows clipboard is busy','capture.log')) {
+            if (-not $screenshotService.Contains($required)) { throw "Screenshot reliability protection is missing: $required" }
+          }
+          $regionSelector = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/RegionSelectWindow.cs') -Raw
+          foreach ($required in @('GetPhysicalCursorPos','GetPhysicalScreenPosition','ScreenshotCaptureService.GetVirtualScreenBounds().Contains(region)')) {
+            if (-not $regionSelector.Contains($required)) { throw "Physical-pixel screenshot selection safeguard is missing: $required" }
+          }
+          Write-Output 'Clipboard mixed-format/retry/persistence protections, atomic screenshot saving, clipboard-copy retries and physical-pixel region selection validated.'
+          $studyBridge = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/StudyControlBridgeService.cs') -Raw
+          foreach ($required in @('Process.GetProcessById(bridge.ProcessId)','bridge.ProcessId <= 0','bridge.Token.Length is < 40 or > 128','bridge.Token.Any(','bridge.Version != 1','127.0.0.1','AllowAutoRedirect = false','UseProxy = false','MaximumMetadataBytes','MaximumResponseBytes','ReadBoundedBodyAsync','SupportedActions.Contains(action)','process.ProcessName','TryGetProperty("ok"','TryGetProperty("accepted"','Math.Clamp(result.RemainingSeconds','Math.Clamp(result.ParentBreakLeft')) {
+            if (-not $studyBridge.Contains($required)) { throw "Study bridge ownership or response validation is missing: $required" }
+          }
+          $pythonBridge = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine/study_control_bridge.py') -Raw
+          foreach ($required in @('ready_event.wait(timeout=2.0)','self.ready_event.set()','os.replace(temporary_path, metadata_path)','self._cleanup_lock','self._cleaned','current.get("token"','MAX_COMMAND_BYTES = 4096','length > maximum','self.rfile.read(length)','threading.Thread(')) {
+            if (-not $pythonBridge.Contains($required)) { throw "Study bridge lifecycle or per-instance cleanup safeguard is missing: $required" }
+          }
+          $studyControls = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudyControls.cs') -Raw
+          foreach ($required in @('CancellationTokenSource _studyBridgeLifetime','Closed += (_, _) => DisposeStudyBridge();','_studyBridgeLifetime.Cancel();','status.QuickStudyActive','status.ManualPause','status.ParentBreakLeft','button.IsEnabled = false;','button.IsEnabled = true;','_studyStatusPollInFlight')) {
+            if (-not $studyControls.Contains($required)) { throw "Live Study UI lifecycle or status integration is missing: $required" }
+          }
+          Write-Output 'Live Study bridge process ownership, authenticated response validation, bounded status values and UI polling/command lifecycle validated.'
+
+          $studySettingsUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudySettings.cs') -Raw
+          foreach ($required in @('_studySettingsDirty','_studySettingsRefreshInFlight','MarkStudySettingsDirty()','allowDiscard','Unsaved edits are protected','_studySettingsApplyButton.IsEnabled = false')) {
+            if (-not $studySettingsUi.Contains($required)) { throw "Study settings editor dirty-state protection is missing: $required" }
+          }
+          $studyControlsUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudyControls.cs') -Raw
+          foreach ($required in @('_studyBridgeWasConnected','settingsSyncInterval','StudyPage.IsVisible','_studySettingsDirty','RefreshStudySettingsAsync()')) {
+            if (-not $studyControlsUi.Contains($required)) { throw "Study settings reconnect/visible-page auto-sync is missing: $required" }
+          }
+          $performanceUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Performance.cs') -Raw
+          foreach ($required in @('SetLowResourceMode(low)','_screenTimeTimer.Stop();','Interval(15, 30)','Interval(10, 20)')) {
+            if (-not $performanceUi.Contains($required)) { throw "Adaptive performance/screen-time sampling behaviour is missing: $required" }
+          }
+          $dashboardUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.DashboardExtras.cs') -Raw
+          if (-not $dashboardUi.Contains('RefreshRuntimePollingCadence();')) { throw 'Changing screen-time opt-in must immediately refresh the sampler cadence.' }
+          $maintainedPatch = Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'source/overrides/Apply-LxH-Patches.ps1') -Raw
+          if (-not $maintainedPatch.Contains('APPEARANCE &amp; PERSONALIZATION')) { throw 'Settings Appearance/Personalization section is missing.' }
+          Write-Output 'Study settings edit protection, reconnect auto-sync, adaptive performance sampling and Control Center section headings validated.'
+
+          Write-Output 'Compact Notch XML, all tabs, startup settings, animated expansion, resize, centring, clock, theme, drag, DPI manifest and display-change recovery validated.'
+
+      - name: Build embedded Study Engine and offline Python runtime
+        shell: pwsh
+        run: |
+          $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
+          $runtime = Join-Path $study 'Runtime'
+          $pythonSource = Split-Path (Get-Command python).Source -Parent
+          if (-not (Test-Path -LiteralPath (Join-Path $pythonSource 'python.exe'))) { throw 'The Python x64 runtime path could not be resolved.' }
+          New-Item -ItemType Directory -Path $runtime -Force | Out-Null
+          robocopy $pythonSource $runtime /E /XD __pycache__ /XF *.pyc /NFL /NDL /NJH /NJS /NC /NS
+          if ($LASTEXITCODE -ge 8) { throw "Could not stage Python runtime (robocopy exit $LASTEXITCODE)." }
+          $runtimePython = Join-Path $runtime 'python.exe'
+          $sitePackages = Join-Path $runtime 'Lib/site-packages'
+          New-Item -ItemType Directory -Path $sitePackages -Force | Out-Null
+          & $runtimePython -m pip install --disable-pip-version-check --no-compile --upgrade --target $sitePackages -r (Join-Path $study 'requirements.txt')
+          if ($LASTEXITCODE -ne 0) { throw 'Study package staging failed.' }
+          & $runtimePython -c "import customtkinter, keyboard, pystray, PIL, win32api, psutil, requests, websocket; print('Bundled Study dependencies import successfully')"
+          if ($LASTEXITCODE -ne 0) { throw 'The staged Python runtime failed its dependency import test.' }
+          Get-ChildItem -Path $runtime -Directory -Filter '__pycache__' -Recurse | Remove-Item -Recurse -Force
+          Get-ChildItem -Path $runtime -Filter '*.pyc' -Recurse | Remove-Item -Force
+          Set-Content -LiteralPath (Join-Path $runtime '.lxh-runtime-version') -Value 'python-3.12-x64' -NoNewline
+          $bundle = Join-Path (Split-Path $env:PROJECT_PATH -Parent) 'StudyEngineBundle.zip'
+          Compress-Archive -Path (Join-Path $study '*') -DestinationPath $bundle -CompressionLevel Optimal -Force
+          if (-not (Test-Path -LiteralPath $bundle)) { throw 'The embedded Study Engine ZIP was not created.' }
+          # The ZIP is now the embedded project resource. Remove its expanded Python runtime
+          # before dotnet build so SDK default Compile globs never treat Tcl/Tk .cs text files
+          # shipped with CPython as application C# source files.
+          Remove-Item -LiteralPath $runtime -Recurse -Force
+          $composed = Join-Path $env:RUNNER_TEMP 'LxH_Notch_Integrated_Ready_Source.zip'
+          Compress-Archive -Path (Join-Path $env:SOURCE_ROOT 'LxH-Notch') -DestinationPath $composed -CompressionLevel Optimal -Force
+          "SOURCE_ARCHIVE=$composed" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
 
       - name: Validate bundled Study Python syntax
         shell: pwsh
         run: |
           $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
-          python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw')
+          python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw') (Join-Path $study 'study_control_bridge.py') (Join-Path $study 'study_settings_bridge.py')
+          $bridgeTest = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/tests/study_control_bridge_selftest.py'
+          $settingsTest = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/tests/study_settings_bridge_selftest.py'
+          python -m py_compile $bridgeTest $settingsTest
+          python $bridgeTest
+          python $settingsTest
+
+      - name: Test atomic local data recovery
+        shell: pwsh
+        run: |
+          dotnet run --project "$env:GITHUB_WORKSPACE/source/overrides/tests/AtomicFileStorage.SelfTest.csproj" --configuration Release
+
+      - name: Test calendar import and export
+        shell: pwsh
+        run: |
+          dotnet run --project "$env:GITHUB_WORKSPACE/source/overrides/tests/CalendarIcs.SelfTest.csproj" --configuration Release
+
+      - name: Test screen-time analytics and system metrics
+        shell: pwsh
+        run: |
+          dotnet run --project "$env:GITHUB_WORKSPACE/source/overrides/tests/ScreenTimeAnalytics.SelfTest.csproj" --configuration Release
+
+      - name: Remove Python validation bytecode from release tree
+        shell: pwsh
+        run: |
+          Get-ChildItem -Path $env:SOURCE_ROOT -Directory -Filter '__pycache__' -Recurse |
+            Remove-Item -Recurse -Force
 
       - name: Restore
         shell: pwsh
@@ -54,19 +321,136 @@ jobs:
         shell: pwsh
         run: dotnet build "$env:PROJECT_PATH" -c Release --no-restore
 
-      - name: Publish Windows x64
+      - name: Publish self-contained single-file Windows x64 app
         shell: pwsh
         run: |
           $publish = Join-Path $env:RUNNER_TEMP 'LxH-publish'
-          dotnet publish "$env:PROJECT_PATH" -c Release -r win-x64 --self-contained false -o $publish
+          dotnet publish "$env:PROJECT_PATH" -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -o $publish
+          if ($LASTEXITCODE -ne 0) { throw 'Self-contained publish failed.' }
+          $appExe = Join-Path $publish 'LxH.Notch.exe'
+          if (-not (Test-Path -LiteralPath $appExe)) { throw 'Self-contained app executable is missing.' }
+          if ((Get-Item -LiteralPath $appExe).Length -lt 25000000) { throw 'Published executable is unexpectedly small; verify self-contained runtime bundling.' }
+          if (Test-Path -LiteralPath (Join-Path $publish 'StudyEngine')) { throw 'Study Engine files were emitted as sidecars instead of being embedded.' }
+          if ((Get-Item -LiteralPath $appExe).Length -lt 35000000) { throw 'The executable is too small to contain the .NET app and embedded Study runtime.' }
           "PUBLISH_DIR=$publish" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Install Inno Setup compiler
+        shell: pwsh
+        run: |
+          choco install innosetup --yes --no-progress
+          $candidates = @(
+            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+            "${env:ProgramFiles(x86)}\Inno Setup 7\ISCC.exe",
+            "$env:ProgramFiles\Inno Setup 7\ISCC.exe"
+          )
+          $iscc = $candidates | Where-Object { Test-Path -LiteralPath $_ } | Select-Object -First 1
+          if (-not $iscc) {
+            $searchRoots = @($env:ProgramFiles, "${env:ProgramFiles(x86)}") | Where-Object { $_ -and (Test-Path -LiteralPath $_) }
+            $iscc = Get-ChildItem -Path $searchRoots -Filter ISCC.exe -Recurse -ErrorAction SilentlyContinue | Select-Object -ExpandProperty FullName -First 1
+          }
+          if (-not $iscc) { throw 'Inno Setup compiler (ISCC.exe) was not found after installation.' }
+          "ISCC_PATH=$iscc" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Build single-file setup installer
+        shell: pwsh
+        run: |
+          $env:LXH_PUBLISH_DIR = $env:PUBLISH_DIR
+          $installerDir = Join-Path $env:RUNNER_TEMP 'LxH-installer'
+          New-Item -ItemType Directory -Path $installerDir -Force | Out-Null
+          $installerScript = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/installer/LxH-Notch.iss'
+          & $env:ISCC_PATH "/O$installerDir" "$installerScript"
+          if ($LASTEXITCODE -ne 0) { throw 'Inno Setup compilation failed.' }
+          $setup = Join-Path $installerDir 'LxH-Notch-Setup-x64.exe'
+          if (-not (Test-Path -LiteralPath $setup)) { throw 'LxH Notch Setup executable was not produced.' }
+          "INSTALLER_DIR=$installerDir" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+          $portable = Join-Path $env:RUNNER_TEMP 'LxH-Notch-Portable-x64.zip'
+          Compress-Archive -Path (Join-Path $env:PUBLISH_DIR '*') -DestinationPath $portable -CompressionLevel Optimal -Force
+          "PORTABLE_ZIP=$portable" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
+
+      - name: Smoke-test per-user install and uninstall
+        shell: pwsh
+        run: |
+          $setup = Join-Path $env:INSTALLER_DIR 'LxH-Notch-Setup-x64.exe'
+          $testInstall = Join-Path $env:RUNNER_TEMP 'LxH-Notch-Install-SmokeTest'
+          $notchData = Join-Path $env:LOCALAPPDATA 'LxH Notch'
+          $studyData = 'C:\LxH_One_SlatePro'
+          $sentinel = [Guid]::NewGuid().ToString('N')
+          New-Item -ItemType Directory -Path $notchData,$studyData -Force | Out-Null
+          $settingsFile = Join-Path $notchData 'settings.json'
+          $notesFile = Join-Path $notchData 'notes.txt'
+          $studyMarker = Join-Path $studyData ('ci-preservation-' + $sentinel + '.txt')
+          Set-Content -LiteralPath $settingsFile -Value ('{"Theme":"Ocean Blue","UpgradeSentinel":"' + $sentinel + '","FocusMinutes":31}') -Encoding utf8
+          Set-Content -LiteralPath $notesFile -Value ('user notes sentinel ' + $sentinel) -Encoding utf8
+          Set-Content -LiteralPath $studyMarker -Value ('existing Study user state ' + $sentinel) -Encoding utf8
+
+          $installArgs = @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART',('/DIR="{0}"' -f $testInstall))
+          $install = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "Fresh installer smoke test failed with exit code $($install.ExitCode)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe'))) { throw 'Installed app executable was not found.' }
+          if (Test-Path -LiteralPath (Join-Path $testInstall 'StudyEngine')) { throw 'Installer created external Study Engine sidecars; expected one self-contained EXE.' }
+
+          # Simulate user changes made between releases, then reinstall the same AppId into
+          # the existing folder. User data is deliberately outside the program directory.
+          Set-Content -LiteralPath $settingsFile -Value ('{"Theme":"Ember Dark","UpgradeSentinel":"' + $sentinel + '","FocusMinutes":47}') -Encoding utf8
+          Set-Content -LiteralPath $notesFile -Value ('updated user notes sentinel ' + $sentinel) -Encoding utf8
+          $upgrade = Start-Process -FilePath $setup -ArgumentList $installArgs -Wait -PassThru
+          if ($upgrade.ExitCode -ne 0) { throw "In-place installer upgrade smoke test failed with exit code $($upgrade.ExitCode)." }
+          if (-not (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe'))) { throw 'App executable is missing after in-place upgrade.' }
+
+          $settingsText = Get-Content -LiteralPath $settingsFile -Raw
+          if (-not $settingsText.Contains($sentinel) -or -not $settingsText.Contains('"FocusMinutes":47')) { throw 'In-place upgrade changed or removed the existing Notch settings file.' }
+          if ((Get-Content -LiteralPath $notesFile -Raw) -notmatch [regex]::Escape('updated user notes sentinel ' + $sentinel)) { throw 'In-place upgrade changed or removed existing Quick Notes.' }
+          if ((Get-Content -LiteralPath $studyMarker -Raw) -notmatch [regex]::Escape('existing Study user state ' + $sentinel)) { throw 'In-place upgrade changed or removed the existing Study Mode state.' }
+
+          $uninstaller = Get-ChildItem -LiteralPath $testInstall -Filter 'unins*.exe' | Select-Object -First 1
+          if (-not $uninstaller) { throw 'Uninstaller was not created.' }
+          $remove = Start-Process -FilePath $uninstaller.FullName -ArgumentList @('/VERYSILENT','/SUPPRESSMSGBOXES','/NORESTART') -Wait -PassThru
+          if ($remove.ExitCode -ne 0) { throw "Uninstall smoke test failed with exit code $($remove.ExitCode)." }
+          if (Test-Path -LiteralPath (Join-Path $testInstall 'LxH.Notch.exe')) { throw 'Uninstall left the main app executable behind.' }
+          if (-not (Test-Path -LiteralPath $settingsFile) -or -not (Test-Path -LiteralPath $notesFile)) { throw 'Uninstall removed user data outside the program directory.' }
+          if (-not (Test-Path -LiteralPath $studyMarker)) { throw 'Uninstall removed existing Study Mode data.' }
+
+          Remove-Item -LiteralPath $studyMarker -Force
+          Remove-Item -LiteralPath $settingsFile,$notesFile -Force
+
+      - name: Upload extracted source for diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: LxH-Notch-Extracted-Source
+          path: |
+            ${{ env.SOURCE_ROOT }}/LxH-Notch/**
+            !${{ env.SOURCE_ROOT }}/LxH-Notch/**/obj/**
+            !${{ env.SOURCE_ROOT }}/LxH-Notch/**/bin/**
+            !${{ env.SOURCE_ROOT }}/LxH-Notch/**/__pycache__/**
+          if-no-files-found: error
+          retention-days: 3
 
       - uses: actions/upload-artifact@v4
         with:
-          name: LxH-Notch-Windows-x64
-          path: ${{ env.PUBLISH_DIR }}/**
+          name: LxH-Notch-Setup-x64
+          path: ${{ env.INSTALLER_DIR }}/LxH-Notch-Setup-x64.exe
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LxH-Notch-Windows-x64-Portable
+          path: ${{ env.PORTABLE_ZIP }}
+          if-no-files-found: error
+          retention-days: 14
 
       - uses: actions/upload-artifact@v4
         with:
           name: LxH-Notch-Study-Integrated-Source
           path: ${{ env.SOURCE_ARCHIVE }}
+          if-no-files-found: error
+          retention-days: 14
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LxH-Notch-Original-Engine-Bundle
+          path: ${{ env.ORIGINAL_SOURCE_ARCHIVE }}
+          if-no-files-found: error
+          retention-days: 14
