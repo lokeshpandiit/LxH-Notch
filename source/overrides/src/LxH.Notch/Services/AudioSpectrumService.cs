@@ -118,8 +118,7 @@ public sealed class AudioSpectrumService : IDisposable
             // WASAPI normally exposes IEEE float for the default shared-mode
             // output. PCM32 is handled as a signed integer if advertised as PCM.
             var value = BitConverter.ToSingle(buffer, offset);
-            if (format.Encoding == WaveFormatEncoding.IeeeFloat
-                || format.Encoding == WaveFormatEncoding.Extensible)
+            if (format.Encoding == WaveFormatEncoding.IeeeFloat)
                 return float.IsFinite(value) ? value : 0f;
             return BitConverter.ToInt32(buffer, offset) / 2147483648f;
         }
