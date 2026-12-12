@@ -56,6 +56,28 @@ jobs:
           Compress-Archive -Path (Join-Path $env:SOURCE_ROOT 'LxH-Notch') -DestinationPath $composed -CompressionLevel Optimal -Force
           "SOURCE_ARCHIVE=$composed" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
 
+      - name: Validate compact Notch UI structure
+        shell: pwsh
+        run: |
+          $uiPath = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml'
+          [xml]$ui = Get-Content -LiteralPath $uiPath -Raw
+          $nav = $ui.SelectNodes("//*[local-name()='WrapPanel']") |
+            Where-Object { $_.GetAttribute('Grid.Row') -eq '1' } |
+            Select-Object -First 1
+          if (-not $nav) { throw 'Expanded Notch navigation WrapPanel is missing.' }
+          if ($nav.InnerXml -match '\$[1-9]') { throw 'Notch navigation contains an unresolved regex capture placeholder.' }
+          $expectedTabs = @('Home','Files','Clipboard','Focus','Study','Notes','Settings','Capture','Launch','Alerts','Voice','Timers','Calendar','Weather','Media')
+          $actualTabs = @($nav.ChildNodes | Where-Object { $_.LocalName -eq 'Button' } | ForEach-Object { $_.GetAttribute('Content') })
+          if (($actualTabs -join '|') -ne ($expectedTabs -join '|')) {
+            throw "Notch navigation tabs are incomplete or out of order. Found: $($actualTabs -join ', ')"
+          }
+          if ($ui.Window.GetAttribute('Width') -ne '220' -or $ui.Window.GetAttribute('Height') -ne '38') {
+            throw 'The compact Notch default dimensions must remain 220 x 38.'
+          }
+          $dragHeaders = @($ui.SelectNodes("//*[local-name()='DockPanel']") | Where-Object { $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
+          if ($dragHeaders.Count -ne 1) { throw 'The expanded Notch header must expose exactly one drag handler.' }
+          Write-Output 'Compact Notch XML, all 15 tabs, default dimensions and drag header validated.'
+
       - name: Build embedded Study Engine and offline Python runtime
         shell: pwsh
         run: |
