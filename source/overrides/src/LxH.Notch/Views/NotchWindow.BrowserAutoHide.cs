@@ -16,6 +16,7 @@ public partial class NotchWindow
 
     private readonly DispatcherTimer _browserAutoHideTimer = new() { Interval = TimeSpan.FromMilliseconds(450) };
     private bool _hiddenByBrowserFocus;
+    private bool _browserAutoHideArmed;
     private string? _lastForegroundProcess;
 
     [DllImport("user32.dll")]
@@ -41,11 +42,22 @@ public partial class NotchWindow
         }
     }
 
+    private static bool IsBrowserProcess(string? processName) =>
+        processName is not null && BrowserProcessNames.Contains(processName);
+
     private void ConfigureBrowserAutoHideFeature()
     {
         BrowserAutoHideCheck.IsChecked = _settings.BrowserAutoHide;
         BrowserAutoHideCheck.Checked += BrowserAutoHideChanged;
         BrowserAutoHideCheck.Unchecked += BrowserAutoHideChanged;
+
+        // Do not hide the Notch immediately when the user launches it while
+        // a browser is already in the foreground. Keep it visible until the
+        // user has switched to a non-browser app at least once; after that,
+        // normal browser-aware auto-hide behaviour is armed.
+        var initialForeground = GetForegroundProcessName();
+        _browserAutoHideArmed = !_settings.BrowserAutoHide || !IsBrowserProcess(initialForeground);
+
         _browserAutoHideTimer.Tick += (_, _) => UpdateBrowserAutoHideState();
         _browserAutoHideTimer.Start();
         UpdateBrowserAutoHideState();
@@ -55,6 +67,9 @@ public partial class NotchWindow
     {
         _settings.BrowserAutoHide = BrowserAutoHideCheck.IsChecked == true;
         _storage.Save(_settings);
+
+        var foreground = GetForegroundProcessName();
+        _browserAutoHideArmed = !_settings.BrowserAutoHide || !IsBrowserProcess(foreground);
         UpdateBrowserAutoHideState();
     }
 
@@ -65,9 +80,28 @@ public partial class NotchWindow
         var foreground = GetForegroundProcessName();
         _lastForegroundProcess = foreground;
 
-        var browserIsForeground = _settings.BrowserAutoHide
-            && foreground is not null
-            && BrowserProcessNames.Contains(foreground);
+        if (!_settings.BrowserAutoHide)
+        {
+            if (_hiddenByBrowserFocus)
+            {
+                _hiddenByBrowserFocus = false;
+                Show();
+                PositionAtTopCenter();
+            }
+            return;
+        }
+
+        // Launching from a browser must never make the newly installed app
+        // appear broken or invisible. Arm the feature only after focus leaves
+        // the browser; subsequent returns to a browser will hide the Notch.
+        if (!_browserAutoHideArmed)
+        {
+            if (IsBrowserProcess(foreground)) return;
+            _browserAutoHideArmed = true;
+            return;
+        }
+
+        var browserIsForeground = IsBrowserProcess(foreground);
 
         if (browserIsForeground && IsVisible)
         {
