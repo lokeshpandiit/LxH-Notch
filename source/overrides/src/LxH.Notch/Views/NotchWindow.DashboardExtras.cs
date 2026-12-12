@@ -14,6 +14,8 @@ public partial class NotchWindow
     private readonly BatteryAlertService _batteryAlerts = new();
     private NotificationCenterService _notificationCenter = null!;
     private readonly DispatcherTimer _notesAutoSaveTimer = new() { Interval = TimeSpan.FromMilliseconds(650) };
+    private readonly DispatcherTimer _screenTimeTimer = new() { Interval = TimeSpan.FromSeconds(5) };
+    private ScreenTimeService? _screenTimeService;
     private DateTime _nextProductivityRefresh = DateTime.MinValue;
     private bool _notesReady;
 
@@ -21,8 +23,21 @@ public partial class NotchWindow
     {
         _loadingSettings = true;
         BatteryAlertsCheck.IsChecked = _settings.BatteryAlertsEnabled;
+        ScreenTimeTrackingCheck.IsChecked = _settings.ScreenTimeTracking;
         PinNotesCheck.IsChecked = _settings.NotesPinned;
         _loadingSettings = false;
+
+        // Screen-time data is stored beside the app's other local preferences.
+        // The tracker records process names and elapsed seconds only.
+        var screenTimeDirectory = Path.GetDirectoryName(_storage.NotesPath);
+        _screenTimeService = new ScreenTimeService(
+            string.IsNullOrWhiteSpace(screenTimeDirectory) ? AppContext.BaseDirectory : screenTimeDirectory);
+        _screenTimeTimer.Tick += (_, _) => CaptureAndRefreshScreenTime();
+        ScreenTimeTrackingCheck.Checked += ScreenTimeTracking_Changed;
+        ScreenTimeTrackingCheck.Unchecked += ScreenTimeTracking_Changed;
+        ScreenTimeClearButton.Click += ScreenTimeClear_Click;
+        if (_settings.ScreenTimeTracking) _screenTimeTimer.Start();
+        UpdateScreenTimeDashboard();
 
         _notificationCenter = new NotificationCenterService(_storage.NotificationsPath);
         NotificationsList.ItemsSource = _notificationCenter.Entries;
@@ -57,6 +72,99 @@ public partial class NotchWindow
         var snapshot = _productivity.Read(_studyMode.RootDirectory, DateTime.Now);
         ProductivityScoreText.Text = snapshot.HasData ? $"{snapshot.Score}/100" : "—";
         ProductivityDetailText.Text = snapshot.Summary;
+    }
+
+    private void ScreenTimeTracking_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+
+        _settings.ScreenTimeTracking = ScreenTimeTrackingCheck.IsChecked == true;
+        try
+        {
+            _storage.Save(_settings);
+            if (_settings.ScreenTimeTracking)
+            {
+                _screenTimeService?.CaptureForegroundApplication();
+                _screenTimeTimer.Start();
+                StatusText.Text = "Local screen-time tracking enabled";
+            }
+            else
+            {
+                _screenTimeTimer.Stop();
+                _screenTimeService?.Flush();
+                StatusText.Text = "Local screen-time tracking paused";
+            }
+            UpdateScreenTimeDashboard();
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not update screen-time setting: " + ex.Message;
+        }
+    }
+
+    private void ScreenTimeClear_Click(object sender, RoutedEventArgs e)
+    {
+        var choice = MessageBox.Show(
+            "Delete the locally stored screen-time history from this PC?",
+            "Clear screen-time history",
+            MessageBoxButton.YesNo,
+            MessageBoxImage.Warning);
+        if (choice != MessageBoxResult.Yes) return;
+
+        try
+        {
+            _screenTimeService?.ClearHistory();
+            UpdateScreenTimeDashboard();
+            StatusText.Text = "Screen-time history cleared";
+        }
+        catch (Exception ex)
+        {
+            StatusText.Text = "Could not clear screen-time history: " + ex.Message;
+        }
+    }
+
+    private void CaptureAndRefreshScreenTime()
+    {
+        if (!_settings.ScreenTimeTracking || _screenTimeService is null) return;
+        try
+        {
+            _screenTimeService.CaptureForegroundApplication();
+            UpdateScreenTimeDashboard();
+        }
+        catch (Exception ex)
+        {
+            // Screen-time is optional; tracking errors must not interrupt the Notch.
+            StatusText.Text = "Screen-time tracking paused after an error: " + ex.Message;
+            _screenTimeTimer.Stop();
+        }
+    }
+
+    private void UpdateScreenTimeDashboard()
+    {
+        if (HomeScreenTimeValue is null || HomeScreenTimeDetail is null) return;
+        if (!_settings.ScreenTimeTracking || _screenTimeService is null)
+        {
+            HomeScreenTimeValue.Text = "Not enabled";
+            HomeScreenTimeDetail.Text = "Turn on local tracking in Settings";
+            return;
+        }
+
+        var summary = _screenTimeService.GetTodaySummary();
+        var total = TimeSpan.FromSeconds(Math.Max(0, summary.TotalSeconds));
+        HomeScreenTimeValue.Text = total.TotalHours >= 1
+            ? $"{(int)total.TotalHours}h {total.Minutes:00}m"
+            : $"{(int)total.TotalMinutes}m";
+        if (summary.ApplicationCount == 0)
+        {
+            HomeScreenTimeDetail.Text = "Tracking locally · waiting for foreground app activity";
+            return;
+        }
+
+        var top = TimeSpan.FromSeconds(Math.Max(0, summary.TopApplicationSeconds));
+        var topText = top.TotalHours >= 1
+            ? $"{(int)top.TotalHours}h {top.Minutes:00}m"
+            : $"{(int)top.TotalMinutes}m";
+        HomeScreenTimeDetail.Text = $"Top: {summary.TopApplication} · {topText} · {summary.ApplicationCount} apps";
     }
 
     private void UpdatePinnedNote()
@@ -134,6 +242,8 @@ public partial class NotchWindow
     private void PrepareDashboardExtrasForClose()
     {
         _notesAutoSaveTimer.Stop();
+        _screenTimeTimer.Stop();
+        _screenTimeService?.Flush();
         if (_notesReady) SaveNotesNow();
     }
 }
