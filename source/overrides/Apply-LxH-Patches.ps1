@@ -143,4 +143,107 @@ $packaging = Join-Path $SourceRoot 'LxH-Notch/Packaging'
 New-Item -ItemType Directory -Path $packaging -Force | Out-Null
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'installer/LxH-Notch.iss') -Destination (Join-Path $packaging 'LxH-Notch.iss') -Force
 
+
+# Compact, persistent Notch customization and working screenshot capture.
+$projectFile = Join-Path $project 'LxH.Notch.csproj'
+if (-not ([IO.File]::ReadAllText($projectFile).Contains('System.Drawing.Common'))) {
+    $newProjectContent = '  <ItemGroup><PackageReference Include="System.Drawing.Common" Version="10.0.0" /></ItemGroup>' + [Environment]::NewLine + '</Project>'
+    Replace-ExactlyOnce -Path $projectFile -Old '</Project>' -New $newProjectContent -Description 'Windows screenshot capture dependency'
+}
+
+$xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
+Replace-ExactlyOnce -Path $xamlPath -Old 'Title="LxH Notch" Width="420" Height="58"' -New 'Title="LxH Notch" Width="220" Height="38"' -Description 'Compact MacBook-style default Notch size'
+Replace-ExactlyOnce -Path $xamlPath -Old '<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="LxH"' -New '<StackPanel x:Name="NotchDragArea" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center" MouseLeftButtonDown="NotchDragArea_MouseLeftButtonDown"><TextBlock Text="LxH"' -Description 'Drag handle for persistent Notch positioning'
+
+$themeRow = '<StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="Theme" Foreground="#D7D9E1" Width="105" VerticalAlignment="Center"/><ComboBox x:Name="ThemeCombo" Width="180" SelectionChanged="Settings_Changed"><ComboBoxItem Content="Pure Black"/><ComboBoxItem Content="Ember Dark"/><ComboBoxItem Content="Ocean Blue"/><ComboBoxItem Content="Silver Light"/></ComboBox></StackPanel>'
+$notchControls = $themeRow + @'
+              <TextBlock Text="NOTCH SIZE & POSITION" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,10,0,7"/>
+              <TextBlock Text="Compact width" Foreground="#D7D9E1"/>
+              <Slider x:Name="NotchWidthSlider" Minimum="150" Maximum="420" Value="220" ValueChanged="NotchCustomization_Changed"/>
+              <TextBlock Text="Compact height" Foreground="#D7D9E1"/>
+              <Slider x:Name="NotchHeightSlider" Minimum="28" Maximum="70" Value="38" ValueChanged="NotchCustomization_Changed"/>
+              <CheckBox x:Name="ShowClockCheck" Content="Show time beside Living Eyes" Foreground="#E8EAF0" IsChecked="True" Checked="NotchCustomization_Changed" Unchecked="NotchCustomization_Changed" Margin="0,5,0,7"/>
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                <Button Content="Set current position as default" Click="SetPositionAsDefault_Click" Margin="0,0,7,0"/>
+                <Button Content="Reset position" Click="ResetNotchPosition_Click"/>
+              </StackPanel>
+              <TextBlock Text="Drag the LxH label on the compact pill to move it. Size, position and clock preference are saved automatically." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,7"/>
+'@
+Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Description 'Notch size, position and clock settings'
+
+$settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
+Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/>') -Description 'Screenshot capture navigation tab'
+
+$studyMarker = '          <Grid x:Name="StudyPage" Visibility="Collapsed">'
+$screenshotPage = @'
+          <Grid x:Name="ScreenshotPage" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="5">
+              <TextBlock Text="Capture the full desktop or select a region. The Notch hides briefly during capture." Foreground="#A7AAB6" FontSize="10" VerticalAlignment="Center" TextWrapping="Wrap"/>
+              <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button Content="Full screen" Click="CaptureFullScreen_Click" Margin="2"/>
+                <Button Content="Select area" Click="CaptureRegion_Click" Margin="2"/>
+                <Button Content="Copy" Click="CopyScreenshot_Click" Margin="2"/>
+                <Button Content="Save PNG" Click="SaveScreenshot_Click" Margin="2"/>
+              </StackPanel>
+            </DockPanel>
+            <Border Grid.Row="1" Background="#11131A" BorderBrush="#2B2E3A" BorderThickness="1" CornerRadius="12" Margin="5" Padding="8">
+              <Grid>
+                <TextBlock Text="Your screenshot preview will appear here." Foreground="#858A99" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <Image x:Name="ScreenshotPreview" Stretch="Uniform"/>
+              </Grid>
+            </Border>
+          </Grid>
+'@
+Replace-ExactlyOnce -Path $xamlPath -Old $studyMarker -New ($screenshotPage + $studyMarker) -Description 'Screenshot capture page'
+
+$windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -Description 'Screenshot page navigation mapping'
+Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -Description 'Screenshot page status label'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
+    private void Window_Loaded(object sender, RoutedEventArgs e)
+    {
+        InitializeNotchCustomization();
+        PositionAtTopCenter();
+        _focusRemaining = TimeSpan.FromMinutes(Math.Clamp(_settings.FocusMinutes, 1, 180));
+        UpdateFocusDisplay();
+        UpdateClock(); UpdateSystemStats();
+    }
+'@ -Description 'Initialize persisted Notch settings at startup'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void PositionAtTopCenter\(\)\s*\{.*?\n    \}' -Replacement @'
+    private void PositionAtTopCenter()
+    {
+        if (_settings.HasSavedNotchPosition)
+        {
+            var virtualLeft = SystemParameters.VirtualScreenLeft;
+            var virtualTop = SystemParameters.VirtualScreenTop;
+            var virtualWidth = Math.Max(Width, SystemParameters.VirtualScreenWidth);
+            var virtualHeight = Math.Max(Height, SystemParameters.VirtualScreenHeight);
+            var savedLeft = _settings.NotchLeft + (_settings.NotchWidth - Width) / 2;
+            Left = Math.Clamp(savedLeft, virtualLeft, virtualLeft + virtualWidth - Width);
+            Top = Math.Clamp(_settings.NotchTop, virtualTop, virtualTop + virtualHeight - Height);
+            return;
+        }
+
+        var area = SystemParameters.WorkArea;
+        Left = area.Left + (area.Width - Width) / 2;
+        Top = area.Top + 2;
+    }
+'@ -Description 'Restore saved Notch location and keep it on a visible screen'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Collapse\(\)\s*\{.*?\n    \}' -Replacement @'
+    private void Collapse()
+    {
+        if (!_expanded) return;
+        _expanded = false;
+        ExpandedView.Visibility = Visibility.Collapsed;
+        CompactView.Visibility = Visibility.Visible;
+        Width = _settings.NotchWidth;
+        Height = _settings.NotchHeight;
+        Shell.CornerRadius = new CornerRadius(Math.Min(Height / 2, 30));
+        PositionAtTopCenter();
+    }
+'@ -Description 'Restore configured compact Notch dimensions'
+Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyeSize = EyeSizeSlider.Value; _settings.EyeSpacing = EyeSpacingSlider.Value; _settings.EyeGlow = EyeGlowSlider.Value; _settings.BlinkIntervalSeconds = BlinkSlider.Value;' -New '_settings.EyeSize = EyeSizeSlider.Value; _settings.EyeSpacing = EyeSpacingSlider.Value; _settings.EyeGlow = EyeGlowSlider.Value; _settings.BlinkIntervalSeconds = BlinkSlider.Value; ApplyNotchCustomizationFromUi();' -Description 'Persist Notch customization with other settings'
+
+
 Write-Output 'LxH Notch maintained source overlay applied successfully.'

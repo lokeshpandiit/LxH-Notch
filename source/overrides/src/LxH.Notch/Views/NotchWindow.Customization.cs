@@ -1,0 +1,91 @@
+using System.Windows;
+using System.Windows.Input;
+
+namespace LxH.Notch.Views;
+
+public partial class NotchWindow
+{
+    private void InitializeNotchCustomization()
+    {
+        _loadingSettings = true;
+        NotchWidthSlider.Value = Math.Clamp(_settings.NotchWidth, NotchWidthSlider.Minimum, NotchWidthSlider.Maximum);
+        NotchHeightSlider.Value = Math.Clamp(_settings.NotchHeight, NotchHeightSlider.Minimum, NotchHeightSlider.Maximum);
+        ShowClockCheck.IsChecked = _settings.ShowClock;
+        Width = _settings.NotchWidth;
+        Height = _settings.NotchHeight;
+        _loadingSettings = false;
+        ApplyClockVisibility();
+        Shell.CornerRadius = new CornerRadius(Math.Min(Height / 2, 30));
+    }
+
+    private void NotchCustomization_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loadingSettings) return;
+        ApplyNotchCustomizationFromUi();
+        _storage.Save(_settings);
+    }
+
+    private void NotchCustomization_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_loadingSettings) return;
+        ApplyNotchCustomizationFromUi();
+        _storage.Save(_settings);
+    }
+
+    private void ApplyNotchCustomizationFromUi()
+    {
+        _settings.NotchWidth = Math.Clamp(NotchWidthSlider.Value, 150, 420);
+        _settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 28, 70);
+        _settings.ShowClock = ShowClockCheck.IsChecked == true;
+
+        if (!_expanded)
+        {
+            Width = _settings.NotchWidth;
+            Height = _settings.NotchHeight;
+        }
+
+        Shell.CornerRadius = new CornerRadius(Math.Min((_expanded ? 54 : Height) / 2, 30));
+        ApplyClockVisibility();
+    }
+
+    private void ApplyClockVisibility()
+    {
+        var visibility = _settings.ShowClock ? Visibility.Visible : Visibility.Collapsed;
+        ClockText.Visibility = visibility;
+        ExpandedClock.Visibility = visibility;
+    }
+
+    private void NotchDragArea_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (e.ChangedButton != MouseButton.Left) return;
+        e.Handled = true;
+        try
+        {
+            DragMove();
+            SaveCurrentNotchPosition();
+        }
+        catch { /* A lost mouse capture should not interrupt the Notch. */ }
+    }
+
+    private void SaveCurrentNotchPosition()
+    {
+        _settings.NotchLeft = Left + (Width - _settings.NotchWidth) / 2;
+        _settings.NotchTop = Top;
+        _settings.HasSavedNotchPosition = true;
+        _storage.Save(_settings);
+    }
+
+    private void SetPositionAsDefault_Click(object sender, RoutedEventArgs e)
+    {
+        SaveCurrentNotchPosition();
+        StatusText.Text = "Current Notch position saved as default";
+    }
+
+    private void ResetNotchPosition_Click(object sender, RoutedEventArgs e)
+    {
+        _settings.HasSavedNotchPosition = false;
+        PositionAtTopCenter();
+        _storage.Save(_settings);
+        StatusText.Text = "Notch position restored to top-centre";
+    }
+}

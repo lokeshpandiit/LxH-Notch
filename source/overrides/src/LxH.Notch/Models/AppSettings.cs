@@ -15,4 +15,11 @@ public sealed class AppSettings
     public bool ScreenTimeTracking { get; set; } = false;
     public bool BrowserAutoHide { get; set; } = true;
     public int FocusMinutes { get; set; } = 25;
+
+    public double NotchWidth { get; set; } = 220;
+    public double NotchHeight { get; set; } = 38;
+    public bool ShowClock { get; set; } = true;
+    public bool HasSavedNotchPosition { get; set; }
+    public double NotchLeft { get; set; }
+    public double NotchTop { get; set; }
 }
