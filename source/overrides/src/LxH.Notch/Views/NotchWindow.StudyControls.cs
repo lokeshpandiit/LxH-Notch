@@ -14,6 +14,7 @@ public partial class NotchWindow
     private bool _studyStatusPollInFlight;
     private bool _studyBridgeDisposed;
     private bool _studyCloseHandlerRegistered;
+    private bool _studyBridgeWasConnected;
 
     private void StartStudyStatusPolling()
     {
@@ -62,6 +63,7 @@ public partial class NotchWindow
 
             if (status is null)
             {
+                _studyBridgeWasConnected = false;
                 StudyLivePhaseText.Text = "STUDY ENGINE NOT CONNECTED";
                 StudyLiveRemainingText.Text = "--:--:--";
                 StudyStatusText.Text = "Live controls unavailable · Open Study Mode to reconnect";
@@ -80,6 +82,14 @@ public partial class NotchWindow
                 flags.Add($"Parent break {status.ParentBreakLeft / 60:00}:{status.ParentBreakLeft % 60:00}");
             var detail = flags.Count == 0 ? "Running" : string.Join(" · ", flags);
             StudyStatusText.Text = $"Connected · Study day {status.StudyDay} · {detail}";
+
+            var justConnected = !_studyBridgeWasConnected;
+            _studyBridgeWasConnected = true;
+            var lowResource = string.Equals(_settings.PerformanceMode, "Low Resource", StringComparison.OrdinalIgnoreCase);
+            var settingsSyncInterval = lowResource ? TimeSpan.FromMinutes(2) : TimeSpan.FromSeconds(30);
+            var settingsSyncDue = justConnected || DateTime.UtcNow - _lastStudySettingsSyncAt >= settingsSyncInterval;
+            if (StudyPage.IsVisible && settingsSyncDue && !_studySettingsDirty && !_studySettingsRefreshInFlight)
+                _ = RefreshStudySettingsAsync();
         }
         catch (OperationCanceledException) when (_studyBridgeLifetime.IsCancellationRequested)
         {
