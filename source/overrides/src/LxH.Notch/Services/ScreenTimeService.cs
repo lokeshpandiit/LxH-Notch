@@ -1,11 +1,15 @@
 using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
+using System.Text;
 using System.Text.Json;
 
 namespace LxH.Notch.Services;
 
 public sealed record ScreenTimeSummary(long TotalSeconds, string? TopApplication, long TopApplicationSeconds, int ApplicationCount);
+public sealed record ScreenTimeApplicationUsage(string Application, long TotalSeconds);
+public sealed record ScreenTimeDailyUsage(DateOnly Date, long TotalSeconds);
+public sealed record ScreenTimeAnalytics(int Days, long TotalSeconds, IReadOnlyList<ScreenTimeApplicationUsage> Applications, IReadOnlyList<ScreenTimeDailyUsage> DailyUsage);
 
 /// <summary>
 /// Opt-in, local-only foreground application usage tracker.
@@ -56,10 +60,7 @@ public sealed class ScreenTimeService
             using var process = Process.GetProcessById(unchecked((int)processId));
             processName = process.ProcessName;
         }
-        catch
-        {
-            return;
-        }
+        catch { return; }
 
         if (string.IsNullOrWhiteSpace(processName) || ExcludedProcesses.Contains(processName)) return;
 
@@ -94,19 +95,71 @@ public sealed class ScreenTimeService
         return new ScreenTimeSummary(applications.Values.Sum(), top.Key, top.Value, applications.Count);
     }
 
+    /// <summary>Returns a complete daily series and app totals for the requested local-day range.</summary>
+    public ScreenTimeAnalytics GetAnalytics(int days)
+    {
+        days = Math.Clamp(days, 1, 30);
+        var firstDate = DateOnly.FromDateTime(DateTime.Today.AddDays(-(days - 1)));
+        var byApplication = new Dictionary<string, long>(StringComparer.OrdinalIgnoreCase);
+        var byDay = new List<ScreenTimeDailyUsage>(days);
+        long total = 0;
+
+        for (var offset = 0; offset < days; offset++)
+        {
+            var date = firstDate.AddDays(offset);
+            var key = date.ToString("yyyy-MM-dd");
+            var dayTotal = 0L;
+            if (_days.TryGetValue(key, out var apps))
+            {
+                foreach (var pair in apps)
+                {
+                    if (pair.Value <= 0) continue;
+                    byApplication[pair.Key] = byApplication.GetValueOrDefault(pair.Key) + pair.Value;
+                    dayTotal += pair.Value;
+                }
+            }
+            byDay.Add(new ScreenTimeDailyUsage(date, dayTotal));
+            total += dayTotal;
+        }
+
+        var applications = byApplication
+            .OrderByDescending(pair => pair.Value)
+            .Select(pair => new ScreenTimeApplicationUsage(pair.Key, pair.Value))
+            .ToArray();
+        return new ScreenTimeAnalytics(days, total, applications, byDay);
+    }
+
+    /// <summary>Exports process-name usage totals only; no window titles or user content are included.</summary>
+    public void ExportCsv(string path, int days)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(path);
+        var firstDate = DateTime.Today.AddDays(-Math.Clamp(days, 1, 30) + 1);
+        var builder = new StringBuilder("Date,Application,Seconds,Duration\r\n");
+        foreach (var day in _days.OrderBy(pair => pair.Key, StringComparer.Ordinal))
+        {
+            if (!DateOnly.TryParseExact(day.Key, "yyyy-MM-dd", out var date)
+                || date.ToDateTime(TimeOnly.MinValue) < firstDate.Date) continue;
+            foreach (var app in day.Value.OrderByDescending(pair => pair.Value))
+            {
+                var name = app.Key.Replace("\"", "\"\"");
+                builder.Append(day.Key).Append(",\"").Append(name).Append("\",")
+                    .Append(app.Value).Append(",")
+                    .Append(TimeSpan.FromSeconds(app.Value).ToString(@"d\.hh\:mm\:ss"))
+                    .Append("\r\n");
+            }
+        }
+        var fullPath = Path.GetFullPath(path);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        File.WriteAllText(fullPath, builder.ToString(), new UTF8Encoding(encoderShouldEmitUTF8Identifier: true));
+    }
+
     public void ClearHistory()
     {
         _days.Clear();
         _unflushedSeconds = 0;
         _lastCaptureTimestamp = Stopwatch.GetTimestamp();
-        try
-        {
-            AtomicFileStorage.DeleteFileAndBackup(_filePath);
-        }
-        catch
-        {
-            Flush();
-        }
+        try { AtomicFileStorage.DeleteFileAndBackup(_filePath); }
+        catch { Flush(); }
     }
 
     public void Flush()
@@ -116,14 +169,10 @@ public sealed class ScreenTimeService
             var cutoff = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
             foreach (var oldDate in _days.Keys.Where(date => string.CompareOrdinal(date, cutoff) < 0).ToArray())
                 _days.Remove(oldDate);
-
             AtomicFileStorage.WriteJson(_filePath, _days, JsonOptions);
             _unflushedSeconds = 0;
         }
-        catch
-        {
-            // Keep the in-memory data and retry on the next flush; storage is best-effort.
-        }
+        catch { /* Keep in-memory data and retry on the next flush. */ }
     }
 
     private void Load()
@@ -141,10 +190,7 @@ public sealed class ScreenTimeService
                 if (safe.Count > 0) _days[day.Key] = safe;
             }
         }
-        catch
-        {
-            // Start with an empty in-memory history if both the file and its backup are damaged.
-        }
+        catch { /* Start empty only when both the file and its backup are damaged. */ }
     }
 
     private static bool IsUserIdle(TimeSpan threshold)
@@ -156,18 +202,9 @@ public sealed class ScreenTimeService
     }
 
     [StructLayout(LayoutKind.Sequential)]
-    private struct LastInputInfo
-    {
-        public uint Size;
-        public uint Time;
-    }
+    private struct LastInputInfo { public uint Size; public uint Time; }
 
-    [DllImport("user32.dll")]
-    private static extern bool GetLastInputInfo(ref LastInputInfo info);
-
-    [DllImport("user32.dll")]
-    private static extern IntPtr GetForegroundWindow();
-
-    [DllImport("user32.dll")]
-    private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
+    [DllImport("user32.dll")] private static extern bool GetLastInputInfo(ref LastInputInfo info);
+    [DllImport("user32.dll")] private static extern IntPtr GetForegroundWindow();
+    [DllImport("user32.dll")] private static extern uint GetWindowThreadProcessId(IntPtr window, out uint processId);
 }
