@@ -77,9 +77,8 @@ internal sealed class RegionSelectWindow : Window
         if (!_selecting) return;
         _selecting = false;
         ReleaseMouseCapture();
+
         var current = e.GetPosition(this);
-        var left = Math.Min(_start.X, current.X);
-        var top = Math.Min(_start.Y, current.Y);
         var width = Math.Abs(current.X - _start.X);
         var height = Math.Abs(current.Y - _start.Y);
         if (width < 4 || height < 4)
@@ -89,11 +88,23 @@ internal sealed class RegionSelectWindow : Window
             return;
         }
 
-        var dpi = System.Windows.Media.VisualTreeHelper.GetDpi(this);
-        var pixelLeft = (int)Math.Round((SystemParameters.VirtualScreenLeft + left) * dpi.DpiScaleX);
-        var pixelTop = (int)Math.Round((SystemParameters.VirtualScreenTop + top) * dpi.DpiScaleY);
-        var pixelWidth = (int)Math.Round(width * dpi.DpiScaleX);
-        var pixelHeight = (int)Math.Round(height * dpi.DpiScaleY);
+        // Convert each endpoint independently into physical desktop pixels. This
+        // respects negative virtual-screen origins and the active window DPI better
+        // than multiplying a virtual coordinate by one monitor's scale factor.
+        var startPixels = PointToScreen(_start);
+        var endPixels = PointToScreen(current);
+        var pixelLeft = (int)Math.Round(Math.Min(startPixels.X, endPixels.X));
+        var pixelTop = (int)Math.Round(Math.Min(startPixels.Y, endPixels.Y));
+        var pixelWidth = (int)Math.Round(Math.Abs(endPixels.X - startPixels.X));
+        var pixelHeight = (int)Math.Round(Math.Abs(endPixels.Y - startPixels.Y));
+
+        if (pixelWidth < 2 || pixelHeight < 2)
+        {
+            DialogResult = false;
+            Close();
+            return;
+        }
+
         SelectedPixels = new DrawingRectangle(pixelLeft, pixelTop, pixelWidth, pixelHeight);
         DialogResult = true;
         Close();
