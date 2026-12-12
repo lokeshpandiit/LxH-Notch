@@ -62,7 +62,7 @@ public sealed class CalendarReminderService
     public IReadOnlyList<CalendarEventItem> TakeDueReminders(DateTime now)
     {
         var due = Events
-            .Where(x => !x.ReminderSent && x.StartAt <= now.AddMinutes(5))
+            .Where(x => !x.ReminderSent && x.StartAt >= now && x.StartAt <= now.AddMinutes(5))
             .OrderBy(x => x.StartAt)
             .ToArray();
 
