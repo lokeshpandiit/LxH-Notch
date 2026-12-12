@@ -25,6 +25,7 @@
 - [x] Pomodoro 25-minute focus / 5-minute break cycle
 - [x] Local Calendar events and five-minute reminder notifications
 - [x] iCalendar (.ics) file import/export and user-triggered read-only HTTP(S) feed refresh; feed entries stay separate from manual events
+- [x] Expand common DAILY/WEEKLY/MONTHLY/YEARLY RRULE patterns with a 100-occurrence and 10-year scan bound
 - [x] City-based current weather and seven-day forecast via Open-Meteo (internet required)
 - [x] Windows media-session metadata, album art and playback controls
 - [x] Optional in-memory system-output spectrum visualizer (off by default)
@@ -65,7 +66,8 @@
 - [x] Detailed screen-time dashboard, per-app and per-day bars, and CSV export
 - [x] Disk usage and live network throughput summary
 - [x] Reduced-motion accessibility option
-- [ ] Provider-native calendar account OAuth/two-way sync (Google/Outlook) and recurring-event expansion
+- [ ] Provider-native calendar account OAuth/two-way sync (Google/Outlook)
+- [ ] Advanced RRULE combinations (BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY)
 - [ ] Weather location auto-detect (kept off until an explicit privacy/consent design is added)
 - [ ] Full accessibility and performance review on low-resource and multi-monitor Windows hardware
 - [ ] Full Settings/Control Center organization and advanced UI polish
