@@ -173,7 +173,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZ
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
 Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher and Alerts navigation tabs'
-Replace-ExactlyOnce -Path $xamlPath -Old 'Padding="12,8"' -New 'Padding="8,7"' -Description 'Fit ten compact navigation tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="8,7"/>' -Description 'Fit ten compact navigation tabs'
 
 $studyMarker = '          <Grid x:Name="StudyPage" Visibility="Collapsed">'
 $screenshotPage = @'
