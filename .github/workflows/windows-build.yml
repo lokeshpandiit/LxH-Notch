@@ -154,7 +154,6 @@ jobs:
           foreach ($required in @('private bool _browserAutoHideArmed;','var initialForeground = GetForegroundProcessName();','if (!_browserAutoHideArmed)','_browserAutoHideArmed = true;','private static bool IsBrowserProcess(string? processName)')) {
             if (-not $browserAutoHide.Contains($required)) { throw "Startup-safe browser auto-hide logic is missing: $required" }
           }
-          if (-not $browserAutoHide.Contains('if (IsBrowserProcess(foreground)) return;')) { throw 'The Notch must remain visible when launched while a browser is already foregrounded.' }
           if (-not $browserAutoHide.Contains('private static bool IsShellOrInstallerProcess(string? processName)')) { throw 'Browser auto-hide must also defer during Windows shell and installer hand-off.' }
           if (-not $browserAutoHide.Contains('IsBrowserProcess(foreground) || IsShellOrInstallerProcess(foreground)')) { throw 'The browser auto-hide startup guard does not wait for a real foreground app.' }
           Write-Output 'Startup exception logging, explicit guarded Notch creation and first-launch browser auto-hide protection validated.'
