@@ -125,7 +125,7 @@ jobs:
           }
           $eyeSettings = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
           foreach ($property in @('CustomEyeColor','CustomEyeGlowColor')) {
-            if ($eyeSettings -notmatch ('public string ' + $property + ' \\{ get; set; \\}')) { throw "Independent custom colour preference is missing: $property" }
+            if (-not $eyeSettings.Contains('public string ' + $property + ' { get; set; }')) { throw "Independent custom colour preference is missing: $property" }
           }
           $eyeUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml') -Raw
           foreach ($required in @('EyeColorSwatch','EyeGlowColorSwatch','PickEyeColor_Click','PickEyeGlowColor_Click','<ComboBoxItem Content="Custom"/>')) {
@@ -139,7 +139,7 @@ jobs:
           foreach ($required in @('_settings.CustomEyeColor','_settings.CustomEyeGlowColor','Color = glowBrush.Color','EyeColorSwatch.Background = eyeBrush','EyeGlowColorSwatch.Background = glowBrush')) {
             if (-not $eyeAppearance.Contains($required)) { throw "Custom eye / side colour application is missing: $required" }
           }
-          $eyeHandlers = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/Views/NotchWindow.EyeColorPicker.cs') -Raw
+          $eyeHandlers = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.EyeColorPicker.cs') -Raw
           foreach ($required in @('PickEyeColor_Click','PickEyeGlowColor_Click','SaveSettingsFromUi();')) {
             if (-not $eyeHandlers.Contains($required)) { throw "Eye colour picker event or persistence handler is missing: $required" }
           }
