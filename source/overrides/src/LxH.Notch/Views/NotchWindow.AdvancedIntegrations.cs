@@ -164,11 +164,14 @@ public partial class NotchWindow
         _screenTimeAppsPanel.Children.Clear();
         _screenTimeDaysPanel.Children.Clear();
 
-        if (!_settings.ScreenTimeTracking)
+        if (!_settings.ScreenTimeTracking && data.TotalSeconds <= 0)
         {
-            _screenTimeAppsPanel.Children.Add(CreateAnalyticsLabel("Enable local tracking to collect usage data."));
+            _screenTimeAppsPanel.Children.Add(CreateAnalyticsLabel("Local tracking is off. Enable it to start collecting process-name usage."));
             return;
         }
+
+        if (!_settings.ScreenTimeTracking)
+            _screenTimeAppsPanel.Children.Add(CreateAnalyticsLabel("Tracking is paused · showing previously saved local history."));
 
         if (data.TotalSeconds <= 0)
         {
