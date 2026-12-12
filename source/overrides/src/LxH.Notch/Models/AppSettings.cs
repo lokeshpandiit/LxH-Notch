@@ -25,4 +25,5 @@ public sealed class AppSettings
 
     public bool BatteryAlertsEnabled { get; set; } = true;
     public bool NotesPinned { get; set; }
+    public string WeatherLocation { get; set; } = string.Empty;
 }
