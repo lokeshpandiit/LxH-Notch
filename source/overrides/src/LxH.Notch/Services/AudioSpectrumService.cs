@@ -33,12 +33,13 @@ public sealed class AudioSpectrumService : IDisposable
         capture.RecordingStopped += Capture_RecordingStopped;
         try
         {
-            capture.StartRecording();
             _capture = capture;
+            capture.StartRecording();
             StatusChanged?.Invoke("Live audio visualizer running · audio is processed in memory only.");
         }
         catch
         {
+            _capture = null;
             capture.DataAvailable -= Capture_DataAvailable;
             capture.RecordingStopped -= Capture_RecordingStopped;
             capture.Dispose();
