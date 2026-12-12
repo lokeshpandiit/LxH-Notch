@@ -45,6 +45,9 @@
 - [ ] Target-PC end-to-end tests for UAC, hosts-file blocking/restoration, watchdog recovery, F8-F11 and Ctrl+Shift shortcuts, Parent Break, task actions and password-protected Reset/Exit
 - [x] Add authenticated settings protocol v2 with a strict allow-list, password redaction and Tk-main-thread dispatch
 - [x] Expose Timer/Cycle, Schedule, Websites & Apps, Shortcuts and Appearance settings in the Notch Study page
+- [x] Protect unsaved Study editor changes; manual reload confirms before discarding local edits
+- [x] Refresh Study settings on bridge reconnect and periodically while the Study page is visible, with a slower Low Resource cadence
+- [x] Organize the Notch settings page into Appearance/Personalization, Privacy and Accessibility/Performance sections
 - [ ] Target-PC verify live settings synchronisation for every supported Study option and confirm blocker/timer behaviour
 - [ ] Remove the Study tray icon only after all Notch controls and recovery paths pass manual tests
 
@@ -72,6 +75,7 @@
 - [ ] Advanced RRULE combinations (BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY)
 - [ ] Weather location auto-detect (kept off until an explicit privacy/consent design is added)
 - [x] Add Balanced/Low Resource profiles, Reduced Motion and adaptive polling for compact/expanded/hidden states
+- [x] Stop opt-in screen-time sampling when disabled and adapt its active interval to the selected performance profile
 - [x] Reduce music UI allocations and throttle FFT work in Low Resource mode
 - [x] Debounce display-topology notifications and reclamp after returning from tray
 - [ ] Full accessibility and CPU/RAM performance review on low-resource and multi-monitor Windows hardware
