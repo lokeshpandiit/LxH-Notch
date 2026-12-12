@@ -109,6 +109,11 @@ public partial class NotchWindow
         }
         else if (root is Border border)
         {
+            // Colour swatches are user-selected values, not theme surfaces.
+            // Never recolour them when switching between dark and light modes.
+            if (border.Name is "EyeColorSwatch" or "EyeGlowColorSwatch")
+                return;
+
             var currentBackground = (border.Background as SolidColorBrush)?.Color.ToString();
             if (currentBackground is "#FF171922" or "#FF11131A" or "#FF101B28" or "#FF20232E")
                 border.Background = light ? surface : (currentBackground == "#FF101B28" ? FrozenBrush("#101B28") : surface);
