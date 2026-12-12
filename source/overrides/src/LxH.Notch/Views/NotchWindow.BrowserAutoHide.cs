@@ -45,6 +45,21 @@ public partial class NotchWindow
     private static bool IsBrowserProcess(string? processName) =>
         processName is not null && BrowserProcessNames.Contains(processName);
 
+    private static bool IsShellOrInstallerProcess(string? processName)
+    {
+        if (string.IsNullOrWhiteSpace(processName)) return true;
+
+        return processName.Equals("explorer", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("startmenuexperiencehost", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("searchhost", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("sihost", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("applicationframehost", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("shellhost", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("msiexec", StringComparison.OrdinalIgnoreCase)
+            || processName.StartsWith("is-", StringComparison.OrdinalIgnoreCase)
+            || processName.Contains("setup", StringComparison.OrdinalIgnoreCase);
+    }
+
     private void ConfigureBrowserAutoHideFeature()
     {
         BrowserAutoHideCheck.IsChecked = _settings.BrowserAutoHide;
@@ -56,7 +71,8 @@ public partial class NotchWindow
         // user has switched to a non-browser app at least once; after that,
         // normal browser-aware auto-hide behaviour is armed.
         var initialForeground = GetForegroundProcessName();
-        _browserAutoHideArmed = !_settings.BrowserAutoHide || !IsBrowserProcess(initialForeground);
+        _browserAutoHideArmed = !_settings.BrowserAutoHide
+            || (!IsBrowserProcess(initialForeground) && !IsShellOrInstallerProcess(initialForeground));
 
         _browserAutoHideTimer.Tick += (_, _) => UpdateBrowserAutoHideState();
         _browserAutoHideTimer.Start();
@@ -69,7 +85,8 @@ public partial class NotchWindow
         _storage.Save(_settings);
 
         var foreground = GetForegroundProcessName();
-        _browserAutoHideArmed = !_settings.BrowserAutoHide || !IsBrowserProcess(foreground);
+        _browserAutoHideArmed = !_settings.BrowserAutoHide
+            || (!IsBrowserProcess(foreground) && !IsShellOrInstallerProcess(foreground));
         UpdateBrowserAutoHideState();
     }
 
@@ -96,7 +113,7 @@ public partial class NotchWindow
         // the browser; subsequent returns to a browser will hide the Notch.
         if (!_browserAutoHideArmed)
         {
-            if (IsBrowserProcess(foreground)) return;
+            if (IsBrowserProcess(foreground) || IsShellOrInstallerProcess(foreground)) return;
             _browserAutoHideArmed = true;
             return;
         }
