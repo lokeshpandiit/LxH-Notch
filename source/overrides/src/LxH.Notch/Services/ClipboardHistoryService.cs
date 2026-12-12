@@ -124,13 +124,13 @@ public sealed class ClipboardHistoryService
             catch (COMException ex)
             {
                 LastError = "Clipboard is temporarily busy. LxH will retry automatically.";
-                LogDiagnostic("Clipboard read", ex);
+                if (attempt == ClipboardRetryCount - 1) LogDiagnostic("Clipboard read", ex);
                 RetryDelay(attempt);
             }
             catch (InvalidOperationException ex)
             {
                 LastError = "Clipboard is temporarily unavailable. LxH will retry automatically.";
-                LogDiagnostic("Clipboard read", ex);
+                if (attempt == ClipboardRetryCount - 1) LogDiagnostic("Clipboard read", ex);
                 RetryDelay(attempt);
             }
             catch (Exception ex)
