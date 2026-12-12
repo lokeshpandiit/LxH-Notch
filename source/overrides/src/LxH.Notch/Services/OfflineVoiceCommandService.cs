@@ -27,6 +27,8 @@ public sealed class OfflineVoiceCommandService : IDisposable
         "open launcher",
         "open notifications",
         "open voice commands",
+        "open calendar",
+        "open weather",
         "take screenshot",
         "start focus",
         "pause focus",
