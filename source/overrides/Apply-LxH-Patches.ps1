@@ -295,7 +295,8 @@ $notesNew = @'
             <Button Grid.Row="2" Content="Save notes now" HorizontalAlignment="Right" Margin="5" Click="SaveNotes_Click"/>
           </Grid>
 '@
-Replace-ExactlyOnce -Path $xamlPath -Old $notesOld -New $notesNew -Description 'Notes auto-save and pin interface'
+$notesPattern = '(?s)<Grid x:Name="NotesPage" Visibility="Collapsed">\s*<Grid.RowDefinitions>.*?</Grid.RowDefinitions>\s*<TextBox x:Name="NotesBox".*?</Grid>'
+Replace-RegexExactlyOnce -Path $xamlPath -Pattern $notesPattern -Replacement $notesNew -Description 'Notes auto-save and pin interface'
 
 Replace-ExactlyOnce -Path $xamlPath -Old '<TextBlock Text="LIVE MODULES" Style="{StaticResource SmallLabel}"/><TextBlock Text="Music · Calendar · Weather" Foreground="#F3F4F8" FontSize="13" Margin="0,5,0,0"/><TextBlock Text="Connectors are in development; no sample data is shown." TextWrapping="Wrap" Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>' -New '<TextBlock Text="DAILY PRODUCTIVITY SCORE" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="ProductivityScoreText" Text="—" Foreground="#F3F4F8" FontSize="24" FontWeight="SemiBold" Margin="0,4,0,0"/><TextBlock x:Name="ProductivityDetailText" Text="Start Study Mode to begin tracking" Foreground="#A7AAB6" FontSize="9" TextWrapping="Wrap" Margin="0,3,0,0"/><TextBlock x:Name="PinnedNoteLabel" Text="PINNED NOTE" Foreground="#A8BFFF" FontSize="9" FontWeight="Bold" Margin="0,8,0,2" Visibility="Collapsed"/><TextBlock x:Name="HomePinnedNote" Foreground="#D5D7E0" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed"/>' -Description 'Productivity score dashboard and pinned note preview'
 
