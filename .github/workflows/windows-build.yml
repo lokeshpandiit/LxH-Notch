@@ -152,6 +152,16 @@ jobs:
           foreach ($required in @('FileOptions.WriteThrough','Flush(flushToDisk: true)','File.Move(tempPath, fullPath, overwrite: true)','ReadJson<T>','PreserveDamagedFile','DeleteFileAndBackup')) {
             if (-not $atomicStorage.Contains($required)) { throw "Atomic local storage safety is missing: $required" }
           }
+          $notificationStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/NotificationCenterService.cs') -Raw
+          foreach ($required in @('AtomicFileStorage.ReadJson<List<AppNotification>>','AtomicFileStorage.WriteJson','DeleteBackup(_path)')) {
+            if (-not $notificationStorage.Contains($required)) { throw "Notification inbox recovery/clear integration is missing: $required" }
+          }
+          $screenTimeStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ScreenTimeService.cs') -Raw
+          foreach ($required in @('AtomicFileStorage.ReadJson<Dictionary<string, Dictionary<string, long>>>','AtomicFileStorage.WriteJson','AtomicFileStorage.DeleteFileAndBackup')) {
+            if (-not $screenTimeStorage.Contains($required)) { throw "Screen-time recovery/clear integration is missing: $required" }
+          }
+          $clipboardStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ClipboardHistoryService.cs') -Raw
+          if (-not $clipboardStorage.Contains('AtomicFileStorage.DeleteBackup(_storage.ClipboardPath)')) { throw 'Explicit clipboard clear must remove its recoverable backup after a successful clear.' }
           $settingsStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/SettingsService.cs') -Raw
           foreach ($required in @('AtomicFileStorage.ReadJson<AppSettings>','AtomicFileStorage.WriteJson(SettingsPath','AtomicFileStorage.ReadJson<List<T>>','AtomicFileStorage.WriteJson(path')) {
             if (-not $settingsStorage.Contains($required)) { throw "Settings/list backup integration is missing: $required" }

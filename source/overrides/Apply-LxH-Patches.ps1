@@ -319,12 +319,7 @@ Replace-ExactlyOnce -Path $windowCode -Old 'private void LoadNotes() { try { if 
 
 
 $clipboardService = Join-Path $project 'Services/ClipboardHistoryService.cs'
-Replace-ExactlyOnce -Path $clipboardService -Old @'
-        Entries.Clear();
-        _pendingPersist = true;
-        Persist();
-        _lastClipboardSequence = GetClipboardSequenceNumber();
-'@ -New @'
+Replace-RegexExactlyOnce -Path $clipboardService -Pattern '        Entries.Clear\(\);\s*_pendingPersist = true;\s*Persist\(\);\s*_lastClipboardSequence = GetClipboardSequenceNumber\(\);' -Replacement @'
         Entries.Clear();
         _pendingPersist = true;
         if (Persist()) AtomicFileStorage.DeleteBackup(_storage.ClipboardPath);
