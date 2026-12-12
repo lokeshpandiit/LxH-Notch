@@ -793,4 +793,71 @@ Replace-ExactlyOnce -Path $xamlPath -Old '<Slider x:Name="NotchHeightSlider" Min
 $customizationPath = Join-Path $project 'Views/NotchWindow.Customization.cs'
 Replace-ExactlyOnce -Path $customizationPath -Old '_settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 28, 70);' -New '_settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 36, 70);' -Description 'Enforce the usable compact Notch minimum height'
 
+
+# Independent custom colour controls for Living Eyes.
+$xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
+$eyeColorRow = @'
+<StackPanel Orientation="Horizontal" Margin="0,0,0,7"><TextBlock Text="Eye colour" Foreground="#D7D9E1" Width="105" VerticalAlignment="Center"/><ComboBox x:Name="EyeColorCombo" Width="145" SelectionChanged="Settings_Changed"><ComboBoxItem Content="Theme"/><ComboBoxItem Content="White"/><ComboBoxItem Content="Cyan"/><ComboBoxItem Content="Violet"/><ComboBoxItem Content="Orange"/><ComboBoxItem Content="Green"/><ComboBoxItem Content="Custom"/></ComboBox><Border x:Name="EyeColorSwatch" Width="24" Height="22" Margin="7,0,4,0" CornerRadius="5" Background="#A8BFFF" BorderBrush="#687287" BorderThickness="1"/><Button Content="Choose…" Click="PickEyeColor_Click" Padding="7,3" MinWidth="72"/></StackPanel>
+'@
+Replace-RegexExactlyOnce -Path $xamlPath -Pattern '(?s)<StackPanel Orientation="Horizontal" Margin="0,0,0,7"><TextBlock Text="Color"[^>]*/><ComboBox x:Name="EyeColorCombo"[^>]*>.*?</ComboBox></StackPanel>' -Replacement $eyeColorRow -Description 'Replace preset-only eye colour selector with custom rainbow picker control'
+
+$glowRow = @'
+<StackPanel Orientation="Horizontal" Margin="0,0,0,7"><TextBlock Text="Glow / side colour" Foreground="#D7D9E1" Width="105" VerticalAlignment="Center"/><Border x:Name="EyeGlowColorSwatch" Width="24" Height="22" Margin="7,0,4,0" CornerRadius="5" Background="#A8BFFF" BorderBrush="#687287" BorderThickness="1"/><Button Content="Choose…" Click="PickEyeGlowColor_Click" Padding="7,3" MinWidth="95"/></StackPanel>
+'@
+$eyeColorRowTrimmed = $eyeColorRow.Trim()
+$eyeColorAndGlow = $eyeColorRowTrimmed + [Environment]::NewLine + $glowRow.Trim()
+Replace-ExactlyOnce -Path $xamlPath -Old $eyeColorRowTrimmed -New $eyeColorAndGlow -Description 'Add independent eye glow colour control'
+
+$windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void ApplyEyeAppearance\(\)\s*\{.*?\n    \}' -Replacement @'
+    private void ApplyEyeAppearance()
+    {
+        EyesPanel.Visibility = _settings.EyesEnabled ? Visibility.Visible : Visibility.Collapsed;
+
+        var themeColor = _settings.Theme switch
+        {
+            "Ember Dark" => "#FF9B65",
+            "Ocean Blue" => "#63C9FF",
+            "Silver Light" => "#C6CBD8",
+            _ => "#A8BFFF"
+        };
+        var eyeColorText = _settings.EyeColor switch
+        {
+            "Custom" => _settings.CustomEyeColor,
+            "White" => "#FFFFFF",
+            "Cyan" => "#63E6FF",
+            "Violet" => "#B69AFF",
+            "Orange" => "#FF9B65",
+            "Green" => "#7EE0B5",
+            _ => themeColor
+        };
+
+        Color eyeColor;
+        Color glowColor;
+        try { eyeColor = (Color)ColorConverter.ConvertFromString(eyeColorText); }
+        catch { eyeColor = (Color)ColorConverter.ConvertFromString("#A8BFFF"); }
+        try { glowColor = (Color)ColorConverter.ConvertFromString(_settings.CustomEyeGlowColor); }
+        catch { glowColor = eyeColor; }
+
+        var eyeBrush = new SolidColorBrush(eyeColor);
+        var glowBrush = new SolidColorBrush(glowColor);
+
+        foreach (var eye in new[] { EyeLeft, EyeRight })
+        {
+            eye.Background = eyeBrush;
+            eye.Width = _settings.EyeShape == "Round" ? _settings.EyeSize : Math.Max(4, _settings.EyeSize * (_settings.EyeShape == "Oval" ? 0.72 : 0.43));
+            eye.Height = _settings.EyeShape == "Round" ? _settings.EyeSize : _settings.EyeSize;
+            eye.CornerRadius = _settings.EyeShape == "Vertical" ? new CornerRadius(eye.Width / 2) : _settings.EyeShape == "Oval" ? new CornerRadius(eye.Height / 2) : new CornerRadius(eye.Width / 2);
+            eye.Effect = _settings.EyeGlow <= 0 ? null : new DropShadowEffect { Color = glowBrush.Color, BlurRadius = _settings.EyeGlow * 1.6, ShadowDepth = 0, Opacity = Math.Min(1, _settings.EyeGlow / 24) };
+        }
+
+        EyeRight.Margin = new Thickness(_settings.EyeSpacing, 0, 0, 0);
+        EyeColorSwatch.Background = eyeBrush;
+        EyeGlowColorSwatch.Background = glowBrush;
+        EyeColorSwatch.ToolTip = $"Eye colour {eyeColorText}";
+        EyeGlowColorSwatch.ToolTip = $"Glow / side colour {_settings.CustomEyeGlowColor}";
+        Shell.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString(_settings.Theme switch { "Ember Dark" => "#493025", "Ocean Blue" => "#243D52", "Silver Light" => "#3A3D48", _ => "#292C37" }));
+    }
+'@ -Description 'Apply custom eye fill and independent glow colour with saved previews'
+
 Write-Output 'LxH Notch maintained source overlay applied successfully.'
