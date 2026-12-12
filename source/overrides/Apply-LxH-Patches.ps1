@@ -323,7 +323,6 @@ except Exception as _lxh_bridge_error:
 
 '@
 Replace-ExactlyOnce -Path $studyService -Old '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)' -New ($existingBridgeMethod + '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)') -Description 'Add backup-first Study bridge v2 and safe settings synchronisation'
-Replace-ExactlyOnce -Path $studyService -Old '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)' -New ($existingBridgeMethod + '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)') -Description 'Add safe backup-first bridge activation for existing Study installations'
 
 
 Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    private void CopyMissingEngineFiles\(\)\s*\{.*?\n    \}' -Replacement @'
@@ -370,7 +369,6 @@ Replace-RegexExactlyOnce -Path $studyService -Pattern $launcherPattern -Replacem
 
 
 $studyService = Join-Path $project 'Services/StudyModeService.cs'
-Replace-ExactlyOnce -Path $studyService -Old 'File.WriteAllText(scriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));' -New 'AtomicFileStorage.WriteAllText(scriptPath, updated, createBackup: true);' -Description 'Atomically apply the additive Study bridge patch while preserving the previous script'
 
 # Remove the duplicate namespace import from the original code-behind.
 $windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
