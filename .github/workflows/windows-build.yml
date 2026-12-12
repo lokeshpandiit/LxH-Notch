@@ -123,6 +123,26 @@ jobs:
           foreach ($required in @('SystemEvents.DisplaySettingsChanged','SystemParameters.VirtualScreenLeft','SystemParameters.VirtualScreenWidth','SystemParameters.VirtualScreenHeight')) {
             if (-not $screenSource.Contains($required)) { throw "Multi-monitor screen compatibility logic is missing: $required" }
           }
+          $eyeSettings = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
+          foreach ($property in @('CustomEyeColor','CustomEyeGlowColor')) {
+            if ($eyeSettings -notmatch ('public string ' + $property + ' \\{ get; set; \\}')) { throw "Independent custom colour preference is missing: $property" }
+          }
+          $eyeUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml') -Raw
+          foreach ($required in @('EyeColorSwatch','EyeGlowColorSwatch','PickEyeColor_Click','PickEyeGlowColor_Click','<ComboBoxItem Content="Custom"/>')) {
+            if (-not $eyeUi.Contains($required)) { throw "Eye colour picker UI is incomplete: $required" }
+          }
+          $pickerSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/EyeColorPickerWindow.cs') -Raw
+          foreach ($required in @('RainbowBrush()','LinearGradientBrush','SetSpectrumFromPointer','SelectedColorHex','HEX colour','Choose colour')) {
+            if (-not $pickerSource.Contains($required)) { throw "Rainbow HSV colour picker implementation is missing: $required" }
+          }
+          $eyeAppearance = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
+          foreach ($required in @('_settings.CustomEyeColor','_settings.CustomEyeGlowColor','Color = glowBrush.Color','EyeColorSwatch.Background = eyeBrush','EyeGlowColorSwatch.Background = glowBrush')) {
+            if (-not $eyeAppearance.Contains($required)) { throw "Custom eye / side colour application is missing: $required" }
+          }
+          $eyeHandlers = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/Views/NotchWindow.EyeColorPicker.cs') -Raw
+          foreach ($required in @('PickEyeColor_Click','PickEyeGlowColor_Click','SaveSettingsFromUi();')) {
+            if (-not $eyeHandlers.Contains($required)) { throw "Eye colour picker event or persistence handler is missing: $required" }
+          }
           Write-Output 'Compact Notch XML, all tabs, startup settings, animated expansion, resize, centring, clock, theme, drag, DPI manifest and display-change recovery validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
