@@ -77,6 +77,18 @@
 - [ ] Verify repeated text does not flood history, copy-back works for both text and images, Clear removes saved images after persistence, and clipboard-busy retry recovers
 - [ ] Verify full-screen and region screenshots on each monitor, including negative virtual-screen origins, mixed-DPI layouts, Save PNG, Copy and reopening the saved image
 
+## Part 8 — Live Study Bridge & Settings Integration
+
+- [x] Validate bridge metadata version, loopback host, port, token length and owning Study process PID before connecting
+- [x] Validate authenticated status/command response payloads instead of treating any HTTP success as a confirmed command
+- [x] Bound timer and Parent Break values received from the companion process before displaying them
+- [x] Display live Break, Quick Study, manual pause and Parent Break state in the Notch status area
+- [x] Cancel in-flight polling and command requests when the Notch closes; prevent overlapping one-second polls and disable the clicked command during submission
+- [ ] Verify the original Study engine publishes the bridge only after its Tk UI is ready and removes stale metadata on normal shutdown/crash recovery
+- [ ] Verify each supported command against the original Study callbacks without changing timer cycles, 6 AM reset, F9/F10, blockers, hosts restoration, watchdog, tasks, records or password flows
+- [ ] Complete settings audit: ensure all existing Study settings and Notch preferences are exposed, persisted, and applied without rewriting original config/state keys
+- [ ] Verify status reconnection after Study Mode restarts and graceful disconnected state when it is closed
+
 ## Release gate
 
 Part 1's implementation is complete in the working branch. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
