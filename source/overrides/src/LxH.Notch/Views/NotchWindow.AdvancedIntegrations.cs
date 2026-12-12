@@ -279,7 +279,7 @@ public partial class NotchWindow
         sync.Children.Add(buttons);
         sync.Children.Add(new TextBlock
         {
-            Text = "Feeds are read-only and are refreshed when you press Sync. LxH does not upload your calendar. Recurrence rules are retained in event notes but repeated instances are not expanded.",
+            Text = "Feeds are read-only and refresh only when you press Sync. Local events remain separate. Common daily, weekly, monthly and yearly recurrence rules expand into individual entries (up to 100 per event); advanced RRULE patterns are not expanded. LxH never uploads your calendar.",
             Foreground = System.Windows.Media.Brushes.Gray,
             FontSize = 9,
             TextWrapping = TextWrapping.Wrap,
