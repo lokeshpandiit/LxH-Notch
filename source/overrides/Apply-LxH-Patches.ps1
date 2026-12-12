@@ -145,11 +145,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'installer/LxH-Notch.iss') -Dest
 
 
 # Compact, persistent Notch customization and working screenshot capture.
-$projectFile = Join-Path $project 'LxH.Notch.csproj'
-if (-not ([IO.File]::ReadAllText($projectFile).Contains('System.Drawing.Common'))) {
-    $newProjectContent = '  <ItemGroup><PackageReference Include="System.Drawing.Common" Version="10.0.0" /></ItemGroup>' + [Environment]::NewLine + '</Project>'
-    Replace-ExactlyOnce -Path $projectFile -Old '</Project>' -New $newProjectContent -Description 'Windows screenshot capture dependency'
-}
+# WPF on Windows already includes System.Drawing.Common; no separate runtime package is needed.
 
 $xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
 Replace-ExactlyOnce -Path $xamlPath -Old 'Title="LxH Notch" Width="420" Height="58"' -New 'Title="LxH Notch" Width="220" Height="38"' -Description 'Compact MacBook-style default Notch size'
