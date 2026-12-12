@@ -52,6 +52,7 @@ public partial class NotchWindow
         UpdatePinnedNote();
         RefreshProductivityScore();
         InitializeAdvancedDashboard();
+        InitializeAccessibilitySettings();
     }
 
     private void UpdateDashboardExtras()
