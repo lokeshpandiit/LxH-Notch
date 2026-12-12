@@ -18,11 +18,14 @@
 - [x] Local Notification Center
 - [x] Daily Productivity Score from original Study records and task completion
 - [x] Optional local process screen-time tracking (30-day retention)
+- [x] Screen-time analytics by app and day for 1/7/30-day ranges, with CSV export
+- [x] Detailed local disk usage and live network throughput (no usage history stored)
 - [x] Smart battery alerts
 - [x] Stopwatch and countdown timer
 - [x] Pomodoro 25-minute focus / 5-minute break cycle
 - [x] Local Calendar events and five-minute reminder notifications
-- [x] City-based current weather via Open-Meteo (internet required)
+- [x] iCalendar (.ics) file import/export and user-triggered read-only HTTP(S) feed refresh; feed entries stay separate from manual events
+- [x] City-based current weather and seven-day forecast via Open-Meteo (internet required)
 - [x] Windows media-session metadata, album art and playback controls
 - [x] Optional in-memory system-output spectrum visualizer (off by default)
 - [ ] Target-PC manual verification for clipboard, screenshot, media provider compatibility, microphone/speech recognizer and visualizer device behaviour
@@ -57,13 +60,16 @@
 - [ ] Verify all optional features on Windows 11 hardware before promoting the draft PR to stable
 
 ## Remaining integrations / polish
-- [ ] Calendar provider sync (current Calendar is local-only)
-- [ ] Weather forecast and optional weather location auto-detect
-- [ ] Detailed screen-time dashboard, per-app charts and export
-- [ ] Disk usage and detailed network throughput
-- [ ] Accessibility and performance review, including low-resource and multi-monitor systems
+- [x] Calendar interoperability via iCalendar import/export and manual read-only feed refresh
+- [x] Seven-day city forecast, including daily high/low and precipitation chance
+- [x] Detailed screen-time dashboard, per-app and per-day bars, and CSV export
+- [x] Disk usage and live network throughput summary
+- [x] Reduced-motion accessibility option
+- [ ] Provider-native calendar account OAuth/two-way sync (Google/Outlook) and recurring-event expansion
+- [ ] Weather location auto-detect (kept off until an explicit privacy/consent design is added)
+- [ ] Full accessibility and performance review on low-resource and multi-monitor Windows hardware
 - [ ] Full Settings/Control Center organization and advanced UI polish
 
 ## Validation notes
 
-CI is used to verify archive integrity, source overlay application, Python syntax, .NET compilation, self-contained publishing, installer compilation and silent install/uninstall. These checks are not proof of interactive Windows behaviour. Study blocking and recovery, screenshot selection, clipboard capture, audio devices, offline voice recognition, timer controls, visual layout and tray removal require manual validation on a Windows 11 PC.
+CI is used to verify archive integrity, source overlay application, Python syntax, .NET compilation, iCalendar parser/export regression tests, self-contained publishing, installer compilation and silent install/uninstall. These checks are not proof of interactive Windows behaviour. Study blocking and recovery, screenshot selection, clipboard capture, audio devices, offline voice recognition, timer controls, visual layout and tray removal require manual validation on a Windows 11 PC.
