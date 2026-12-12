@@ -1,8 +1,8 @@
 using System.Collections.ObjectModel;
 using LxH.Notch.Services;
 
-namespace LxH.Notch.Models;
-
+namespace LxH.Notch.Models
+{
 public sealed class CalendarEventItem
 {
     public string Id { get; set; } = Guid.NewGuid().ToString("N");
@@ -14,9 +14,10 @@ public sealed class CalendarEventItem
     public string DisplayText => $"{StartAt:ddd, dd MMM · HH:mm}  |  {Title}"
         + (string.IsNullOrWhiteSpace(Notes) ? string.Empty : $"\n{Notes}");
 }
+}
 
-namespace LxH.Notch.Services;
-
+namespace LxH.Notch.Services
+{
 public sealed class CalendarReminderService
 {
     private readonly SettingsService _storage;
@@ -78,4 +79,5 @@ public sealed class CalendarReminderService
     }
 
     private void Persist() => _storage.SaveList(_storage.CalendarPath, Events);
+}
 }
