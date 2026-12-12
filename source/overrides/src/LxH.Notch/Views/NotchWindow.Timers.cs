@@ -65,7 +65,7 @@ public partial class NotchWindow
         if (PomodoroValueText is null || PomodoroPhaseText is null) return;
         PomodoroValueText.Text = FormatTimerValue(_pomodoroRemaining);
         PomodoroPhaseText.Text = _pomodoroStudyPhase ? "FOCUS · CYCLE " + (_pomodoroCompletedCycles + 1).ToString() : "SHORT BREAK";
-        PomodoroToggleButton.Content = _pomodoroRunning ? "Running" : "Start";
+        PomodoroToggleButton.Content = _pomodoroRunning ? "Pause" : (_pomodoroRemaining < TimeSpan.FromMinutes(_pomodoroStudyPhase ? 25 : 5) ? "Resume" : "Start");
     }
 
     private static string FormatTimerValue(TimeSpan value)
@@ -107,7 +107,17 @@ public partial class NotchWindow
 
     private void PomodoroToggle_Click(object sender, RoutedEventArgs e)
     {
-        if (_pomodoroRunning) return;
+        if (_pomodoroRunning)
+        {
+            _pomodoroRemaining = _pomodoroEnd - DateTimeOffset.Now;
+            if (_pomodoroRemaining < TimeSpan.Zero) _pomodoroRemaining = TimeSpan.Zero;
+            _pomodoroRunning = false;
+            if (!_toolStopwatch.IsRunning && !_countdownRunning) _timerToolsTick.Stop();
+            TimerStatusText.Text = "Pomodoro paused";
+            UpdatePomodoroDisplay();
+            return;
+        }
+
         if (_pomodoroRemaining <= TimeSpan.Zero)
         {
             _pomodoroStudyPhase = true;
