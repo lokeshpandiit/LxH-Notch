@@ -492,6 +492,7 @@ Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Window
         InitializeMediaControls();
         InitializeClipboardControls();
         StartStudyStatusPolling();
+        InitializeScreenCompatibility();
         InitializeNotchCustomization();
         PositionAtTopCenter();
         _focusRemaining = TimeSpan.FromMinutes(Math.Clamp(_settings.FocusMinutes, 1, 180));
@@ -766,5 +767,30 @@ Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void SaveNo
 $statsService = Join-Path $project 'Services/SystemStatsService.cs'
 Replace-ExactlyOnce -Path $statsService -Old 'public string BatteryText { get; private set; } = "Battery: --";' -New ('public string BatteryText { get; private set; } = "Battery: --";' + [Environment]::NewLine + '    public int BatteryPercent { get; private set; } = -1;' + [Environment]::NewLine + '    public bool IsOnAcPower { get; private set; }') -Description 'Expose battery percentage and AC state'
 Replace-ExactlyOnce -Path $statsService -Old 'if (GetSystemPowerStatus(out var power)) BatteryText = power.BatteryFlag == 128 ? "No battery" : power.BatteryLifePercent == 255 ? "Battery: --" : $"Battery: {power.BatteryLifePercent}%";' -New 'if (GetSystemPowerStatus(out var power)) { IsOnAcPower = power.ACLineStatus == 1; BatteryPercent = power.BatteryFlag == 128 || power.BatteryLifePercent == 255 ? -1 : Math.Clamp((int)power.BatteryLifePercent, 0, 100); BatteryText = BatteryPercent < 0 ? "No battery" : $"Battery: {BatteryPercent}%{(IsOnAcPower ? " · AC" : "")}"; }' -Description 'Read battery percent and charging status'
+
+
+# Complete the core Notch interaction layer after all legacy-compatible overlays.
+$windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Expand\(\)\s*\{.*?\n    \}' -Replacement @'
+    private void Expand()
+    {
+        if (_expanded && _notchTransitionTimer is null) return;
+        AnimateNotchTransition(expand: true);
+    }
+'@ -Description 'Use a smooth reversible hover expansion transition'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Collapse\(\)\s*\{.*?\n    \}' -Replacement @'
+    private void Collapse()
+    {
+        if (!_expanded && _notchTransitionTimer is null) return;
+        AnimateNotchTransition(expand: false);
+    }
+'@ -Description 'Use a smooth reversible collapse transition'
+Replace-ExactlyOnce -Path $windowCode -Old 'if (e.ClickCount == 2) { try { DragMove(); } catch { } return; }' -New 'if (e.ClickCount == 2) { try { DragMove(); SaveCurrentNotchPosition(); } catch { } return; }' -Description 'Persist a compact Notch position changed by double-click dragging'
+Replace-ExactlyOnce -Path $windowCode -Old '        base.OnClosed(e);' -New ('        StopNotchTransition();' + [Environment]::NewLine + '        base.OnClosed(e);') -Description 'Stop the short-lived Notch animation timer on exit'
+
+$xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
+Replace-ExactlyOnce -Path $xamlPath -Old '<Slider x:Name="NotchHeightSlider" Minimum="28" Maximum="70" Value="38" ValueChanged="NotchCustomization_Changed"/>' -New '<Slider x:Name="NotchHeightSlider" Minimum="36" Maximum="70" Value="38" ValueChanged="NotchCustomization_Changed"/>' -Description 'Keep the compact Notch tall enough for its default eyes and text'
+$customizationPath = Join-Path $project 'Views/NotchWindow.Customization.cs'
+Replace-ExactlyOnce -Path $customizationPath -Old '_settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 28, 70);' -New '_settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 36, 70);' -Description 'Enforce the usable compact Notch minimum height'
 
 Write-Output 'LxH Notch maintained source overlay applied successfully.'
