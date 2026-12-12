@@ -29,6 +29,7 @@ public sealed class OfflineVoiceCommandService : IDisposable
         "open voice commands",
         "open calendar",
         "open weather",
+        "open media",
         "take screenshot",
         "start focus",
         "pause focus",
