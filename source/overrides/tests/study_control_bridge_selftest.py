@@ -2,6 +2,7 @@
 import importlib.util
 import json
 import os
+import re
 import tempfile
 import threading
 import unittest
@@ -158,7 +159,7 @@ class StudyBridgeIntegrationTests(unittest.TestCase):
             xaml = stream.read()
 
         service_block = service.split("SupportedActions = new(StringComparer.Ordinal)", 1)[1].split("};", 1)[0]
-        service_actions = set(__import__("re").findall(r'"([a-z_]+)"', service_block))
+        service_actions = set(re.findall(r'"([a-z_]+)"', service_block))
 
         marker = "start_study_control_bridge(app, {"
         bridge_start = patch.index(marker)
