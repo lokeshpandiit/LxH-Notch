@@ -336,7 +336,7 @@ Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkTex
 Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize new dashboard features'
 Replace-ExactlyOnce -Path $windowCode -Old '        _storage.Save(_settings); SaveFileShelf();' -New '        PrepareDashboardExtrasForClose();' + [Environment]::NewLine + '        _storage.Save(_settings); SaveFileShelf();' -Description 'Flush notes before closing'
 
-Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void SaveNotes_Click\\(object sender, RoutedEventArgs e\\)\\s*\\{.*?\\n    \\}' -Replacement @'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void SaveNotes_Click\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
     private void SaveNotes_Click(object sender, RoutedEventArgs e) => SaveNotesNow();
 '@ -Description 'Route manual save through notes auto-save service'
 
