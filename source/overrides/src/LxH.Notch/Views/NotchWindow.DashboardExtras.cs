@@ -51,6 +51,7 @@ public partial class NotchWindow
         _notesReady = true;
         UpdatePinnedNote();
         RefreshProductivityScore();
+        InitializeAdvancedDashboard();
     }
 
     private void UpdateDashboardExtras()
