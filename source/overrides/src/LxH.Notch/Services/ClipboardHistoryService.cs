@@ -15,6 +15,7 @@ public sealed class ClipboardHistoryService
 {
     private const int ClipboardRetryCount = 4;
     private readonly SettingsService _storage;
+    private readonly List<string> _pendingImageCleanup = new();
     private uint _lastClipboardSequence;
     private bool _pendingPersist;
     private DateTime _nextPersistRetryUtc = DateTime.MinValue;
@@ -289,16 +290,13 @@ public sealed class ClipboardHistoryService
 
     public void Clear()
     {
-        var images = Entries.Where(x => x.LocalImagePath is not null)
+        _pendingImageCleanup.AddRange(Entries.Where(x => x.LocalImagePath is not null)
             .Select(x => x.LocalImagePath!)
-            .ToArray();
+            .Where(path => !_pendingImageCleanup.Contains(path, StringComparer.OrdinalIgnoreCase)));
 
         Entries.Clear();
         _pendingPersist = true;
-        if (Persist())
-        {
-            foreach (var image in images) TryDeleteOwnedImage(image);
-        }
+        Persist();
         _lastClipboardSequence = GetClipboardSequenceNumber();
     }
 
@@ -352,7 +350,11 @@ public sealed class ClipboardHistoryService
         var removed = Entries.Skip(60).ToArray();
         Entries = Entries.Take(60).ToList();
         foreach (var item in removed)
-            if (item.LocalImagePath is not null) TryDeleteOwnedImage(item.LocalImagePath);
+        {
+            if (item.LocalImagePath is not null
+                && !_pendingImageCleanup.Contains(item.LocalImagePath, StringComparer.OrdinalIgnoreCase))
+                _pendingImageCleanup.Add(item.LocalImagePath);
+        }
     }
 
     private void TryDeleteOwnedImage(string path)
@@ -369,6 +371,13 @@ public sealed class ClipboardHistoryService
         catch (Exception ex) { LogDiagnostic("Clipboard image cleanup", ex); }
     }
 
+    private void CleanupPendingImages()
+    {
+        foreach (var image in _pendingImageCleanup.ToArray())
+            TryDeleteOwnedImage(image);
+        _pendingImageCleanup.Clear();
+    }
+
     private bool Persist()
     {
         try
@@ -377,6 +386,7 @@ public sealed class ClipboardHistoryService
             _pendingPersist = false;
             _nextPersistRetryUtc = DateTime.MinValue;
             LastError = null;
+            CleanupPendingImages();
             Changed?.Invoke(this, EventArgs.Empty);
             return true;
         }
