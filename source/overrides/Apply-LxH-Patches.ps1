@@ -610,7 +610,7 @@ $pageMarkup = @'
                 </StackPanel>
                 <TextBlock x:Name="VoiceStatusText" Text="Offline voice is idle." Foreground="#A8BFFF" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,12"/>
                 <TextBlock Text="SUPPORTED PHRASES" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,0,0,6"/>
-                <TextBlock Text="Start Study · Quick Study · Show Timer · Hide Timer · Show Tasks · Edit Tasks · Show Study Records · Start Parent Break · End Parent Break · Pause Resume Study&#10;Open Study · Open Clipboard · Open Notes · Open Settings · Open Launcher · Open Notifications · Open Voice Commands · Take Screenshot · Start Focus · Pause Focus · Reset Focus" Foreground="#D5D7E0" FontSize="10" TextWrapping="Wrap" LineHeight="18"/>
+                <TextBlock Text="Start Study · Quick Study · Show Timer · Hide Timer · Show Tasks · Edit Tasks · Show Study Records · Start Parent Break · End Parent Break · Pause Resume Study&#10;Open Study · Open Clipboard · Open Notes · Open Settings · Open Launcher · Open Notifications · Open Voice Commands · Open Calendar · Open Weather · Open Media · Take Screenshot · Start Focus · Pause Focus · Reset Focus" Foreground="#D5D7E0" FontSize="10" TextWrapping="Wrap" LineHeight="18"/>
                 <TextBlock Text="If no offline recognizer appears, install an offline speech recognition language through Windows Settings → Time &amp; language → Language &amp; region. No cloud speech service is used." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,12,0,0"/>
               </StackPanel>
             </ScrollViewer>
