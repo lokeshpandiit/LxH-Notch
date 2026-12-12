@@ -102,7 +102,15 @@ jobs:
           foreach ($property in @('NotchWidth','NotchHeight','ShowClock','HasSavedNotchPosition','NotchLeft','NotchTop')) {
             if ($settingsSource -notmatch ('public (?:double|bool) ' + $property + ' \{ get; set; \}')) { throw "Persisted Notch property is missing: $property" }
           }
-          Write-Output 'Compact Notch XML, 15 tabs, resize limits, theme choices, clock toggle, saved-position actions and drag target validated.'
+          $customizationSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Customization.cs') -Raw
+          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left;','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = visibility;','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();')) {
+            if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
+          }
+          $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
+          if (-not $windowCode.Contains('Left = Math.Clamp(savedLeft, virtualLeft, virtualLeft + virtualWidth - Width);') -or -not $windowCode.Contains('Top = Math.Clamp(_settings.NotchTop, virtualTop, virtualTop + virtualHeight - Height);')) {
+            throw 'Saved Notch position must be clamped to the visible virtual desktop on startup.'
+          }
+          Write-Output 'Compact Notch XML, all tabs, resize, centring, clock, theme, drag and saved-position logic validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
         shell: pwsh
