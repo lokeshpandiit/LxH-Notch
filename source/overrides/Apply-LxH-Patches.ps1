@@ -636,6 +636,17 @@ $pageMarkup = @'
                     </StackPanel>
                   </StackPanel>
                 </Border>
+                <Border Background="#101B28" BorderBrush="#20364D" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,8,0,10">
+                  <StackPanel>
+                    <TextBlock Text="POMODORO · 25 MIN FOCUS / 5 MIN BREAK" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                    <TextBlock x:Name="PomodoroPhaseText" Text="FOCUS · CYCLE 1" Foreground="#A7AAB6" FontSize="10" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="PomodoroValueText" Text="25:00" Foreground="#F5F6FA" FontSize="30" FontWeight="SemiBold" Margin="0,2,0,8"/>
+                    <StackPanel Orientation="Horizontal">
+                      <Button x:Name="PomodoroToggleButton" Content="Start" Click="PomodoroToggle_Click" Margin="0,0,8,0"/>
+                      <Button Content="Stop" Click="PomodoroStop_Click"/>
+                    </StackPanel>
+                  </StackPanel>
+                </Border>
                 <TextBlock x:Name="TimerStatusText" Text="Ready" Foreground="#A7AAB6" FontSize="10" TextWrapping="Wrap"/>
               </StackPanel>
             </ScrollViewer>
