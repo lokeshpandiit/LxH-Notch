@@ -105,7 +105,7 @@ jobs:
             if ($settingsSource -notmatch ('public (?:double|bool) ' + $property + ' \{ get; set; \}')) { throw "Persisted Notch property is missing: $property" }
           }
           $customizationSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Customization.cs') -Raw
-          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left;','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = _settings.ShowClock && !(_settings.AlwaysShowMusicIndicator && _isMusicPlaying)','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();','Math.Clamp(NotchHeightSlider.Value, 36, 70);')) {
+          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left + (Width - _settings.NotchWidth) / 2;','_settings.NotchLeft -= (_settings.NotchWidth - previousConfiguredWidth) / 2;','private void SaveCurrentNotchPosition()','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = _settings.ShowClock && !(_settings.AlwaysShowMusicIndicator && _isMusicPlaying)','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();','Math.Clamp(NotchHeightSlider.Value, 36, 70);')) {
             if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
           }
           $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
