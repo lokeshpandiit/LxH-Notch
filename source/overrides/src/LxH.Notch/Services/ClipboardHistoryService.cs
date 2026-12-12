@@ -334,12 +334,6 @@ public sealed class ClipboardHistoryService
         return false;
     }
 
-    private static void RetryPendingPersistence()
-    {
-        // Persistence is retried on a later timer tick without re-reading the same
-        // clipboard sequence or inserting duplicate history entries.
-    }
-
     private void RetryPendingPersistence()
     {
         if (_pendingPersist && DateTime.UtcNow >= _nextPersistRetryUtc)
