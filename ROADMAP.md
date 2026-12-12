@@ -145,6 +145,21 @@
 - [ ] Complete Settings/Control Center information architecture and audit every Study option without changing original Study config keys
 - [ ] Complete low-resource, accessibility, DPI and multi-monitor performance acceptance on target Windows hardware
 
+## Part 13 — Study Settings, Control Center & Performance
+
+- [x] Add authenticated bridge protocol v2 for Study settings snapshots and updates; all settings reads and writes are dispatched to the original Tk main thread
+- [x] Audit the actual configurable Study keys: timer durations, Parent Break allowance, reset time, cyclic/schedule mode and schedule slots, six websites/apps lists, supported shortcuts, daily target and timer appearance
+- [x] Redact password values and exclude task contents, daily records, timer-state files, hosts data and watchdog state from the settings bridge
+- [x] Validate ranges, time formats, non-overlapping schedule slots, list lengths, unique shortcuts and supported keys before saving
+- [x] Apply settings through the original Study process, preserving elapsed time in the current normal phase and used Parent Break allowance; completed/Exit Today sessions cannot re-enable blockers
+- [x] Add grouped Study settings editors for Timer/Cycle, Websites & Apps, Schedule, Shortcuts, Appearance and Security note in the Study page
+- [x] Organize Accessibility & Performance settings with Reduced Motion and Balanced/Low Resource profiles
+- [x] Adapt CPU/RAM, media, Study status, system detail, screen-time and clipboard polling for expanded, compact and hidden states
+- [x] Reduce music UI allocations and lower audio FFT frequency in Low Resource mode
+- [x] Debounce monitor topology changes and re-clamp the Notch when it returns from tray
+- [ ] Target-PC validation of each Study settings field, blocker application, timer preservation, Parent Break allowance and password/exit workflows
+- [ ] Measure CPU/RAM and verify mixed-DPI monitor attach/remove behaviour on the target Windows 11 laptop
+
 ## Release gate
 
-Parts 1–12 have substantial implementation in the working branch. Calendar feed sync is manual/read-only iCalendar, recurrence instances are not expanded, and provider-native two-way account sync is not yet implemented. The current calendar implementation expands common DAILY/WEEKLY/MONTHLY/YEARLY recurrence rules with a 100-occurrence and ten-year scan bound. Advanced BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY combinations remain unsupported. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
+Parts 1–13 have substantial implementation in the working branch. Calendar feed sync is manual/read-only iCalendar, common daily/weekly/monthly/yearly recurrence rules expand within a bounded window, advanced RRULE combinations remain unsupported, and provider-native two-way account sync is not yet implemented. The current calendar implementation expands common DAILY/WEEKLY/MONTHLY/YEARLY recurrence rules with a 100-occurrence and ten-year scan bound. Advanced BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY combinations remain unsupported. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
