@@ -421,7 +421,7 @@ Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'installer/LxH-Notch.iss') -Dest
 $xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
 Replace-ExactlyOnce -Path $xamlPath -Old 'Title="LxH Notch" Width="420" Height="58"' -New 'Title="LxH Notch" Width="220" Height="38"' -Description 'Compact MacBook-style default Notch size'
 Replace-ExactlyOnce -Path $xamlPath -Old '<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="LxH"' -New '<StackPanel x:Name="NotchBranding" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="LxH"' -Description 'Keep compact Notch branding independent from the hover-expanded drag handle'
-Replace-ExactlyOnce -Path $xamlPath -Old '<DockPanel Grid.Row="0" LastChildFill="False" Margin="4,0,4,10">' -New '<DockPanel Grid.Row="0" LastChildFill="False" Margin="4,0,4,10" MouseLeftButtonDown="NotchDragArea_MouseLeftButtonDown">' -Description 'Use the visible expanded header as a reliable Notch drag handle'
+Replace-ExactlyOnce -Path $xamlPath -Old '<StackPanel DockPanel.Dock="Left">' -New '<StackPanel DockPanel.Dock="Left" MouseLeftButtonDown="NotchDragArea_MouseLeftButtonDown">' -Description 'Make the expanded Notch title area draggable without intercepting close-button clicks'
 
 
 $themeRow = '<StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="Theme" Foreground="#D7D9E1" Width="105" VerticalAlignment="Center"/><ComboBox x:Name="ThemeCombo" Width="180" SelectionChanged="Settings_Changed"><ComboBoxItem Content="Pure Black"/><ComboBoxItem Content="Ember Dark"/><ComboBoxItem Content="Ocean Blue"/><ComboBoxItem Content="Silver Light"/></ComboBox></StackPanel>'
