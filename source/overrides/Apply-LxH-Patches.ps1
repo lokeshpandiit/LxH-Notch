@@ -440,7 +440,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Descript
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
-Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Calendar" Tag="12" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Weather" Tag="13" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice, Timers, Calendar and Weather tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Calendar" Tag="12" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Weather" Tag="13" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Media" Tag="14" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice, Timers, Calendar and Weather tabs'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="6,6"/>' -Description 'Fit compact navigation tabs including offline voice'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Margin" Value="3,0"/>' -New '<Setter Property="Margin" Value="2,0"/>' -Description 'Keep all navigation tabs within the expanded Notch'
 Replace-RegexExactlyOnce -Path $xamlPath -Pattern '(?s)<StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">(.*?)</StackPanel>' -Replacement '<WrapPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,0,0,8">$1</WrapPanel>' -Description 'Wrap the expanded Notch tabs cleanly at narrow widths'
@@ -692,6 +692,35 @@ $pageMarkup = @'
               </StackPanel>
             </ScrollViewer>
           </Grid>
+          <Grid x:Name="MediaPage" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12">
+                <TextBlock Text="NOW PLAYING ON THIS PC" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                <Border Background="#101B28" BorderBrush="#20364D" BorderThickness="1" CornerRadius="12" Padding="12" Margin="0,8,0,10">
+                  <StackPanel>
+                    <Image x:Name="MediaArtwork" Width="150" Height="150" Stretch="UniformToFill" HorizontalAlignment="Center" Margin="0,0,0,12"/>
+                    <TextBlock x:Name="MediaTitleText" Text="Nothing playing" Foreground="#F5F6FA" FontSize="17" FontWeight="SemiBold" TextWrapping="Wrap" TextAlignment="Center"/>
+                    <TextBlock x:Name="MediaArtistText" Text="Start music or video on this PC" Foreground="#D5D7E0" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" Margin="0,4,0,0"/>
+                    <TextBlock x:Name="MediaAlbumText" Text="" Foreground="#A7AAB6" FontSize="10" TextWrapping="Wrap" TextAlignment="Center" Margin="0,3,0,0"/>
+                    <TextBlock x:Name="MediaSourceText" Text="" Foreground="#858A99" FontSize="9" TextWrapping="Wrap" TextAlignment="Center" Margin="0,6,0,0"/>
+                    <TextBlock x:Name="MediaPlaybackText" Text="Idle" Foreground="#A8BFFF" FontSize="9" TextAlignment="Center" Margin="0,3,0,0"/>
+                  </StackPanel>
+                </Border>
+                <StackPanel x:Name="MediaPlaybackControls" Orientation="Horizontal" HorizontalAlignment="Center" IsEnabled="False">
+                  <Button Content="Previous" Click="MediaPrevious_Click" Margin="2"/>
+                  <Button x:Name="MediaPlayPauseButton" Content="Play" Click="MediaPlayPause_Click" Margin="2"/>
+                  <Button Content="Next" Click="MediaNext_Click" Margin="2"/>
+                  <Button Content="Refresh" Click="MediaRefresh_Click" Margin="2"/>
+                </StackPanel>
+                <TextBlock Text="LIVE AUDIO VISUALIZER" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,16,0,5"/>
+                <CheckBox x:Name="MediaVisualizerCheck" Content="Enable local output spectrum visualizer" Foreground="#E8EAF0"/>
+                <TextBlock Text="When enabled, LxH analyzes system output in memory to draw spectrum bars. It does not save or record audio." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,4,0,8"/>
+                <StackPanel x:Name="VisualizerBarsPanel" Orientation="Horizontal" Height="50" HorizontalAlignment="Center" VerticalAlignment="Bottom"/>
+                <TextBlock x:Name="MediaVisualizerStatusText" Text="Visualizer is off." Foreground="#A7AAB6" FontSize="9" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                <TextBlock x:Name="MediaStatusText" Text="Windows media sessions are checked automatically." Foreground="#A7AAB6" FontSize="9" TextWrapping="Wrap" Margin="0,8,0,0"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
 '@
 $pagesEndOld = '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
 $pagesEndNew = $pageMarkup + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
@@ -699,14 +728,14 @@ Replace-ExactlyOnce -Path $xamlPath -Old $pagesEndOld -New $pagesEndNew -Descrip
 
 
 # Keep the new pages in the original Tab_Click routing table.
-Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage, TimersPage, CalendarPage, WeatherPage };' -Description 'Route all current Notch pages including Calendar and Weather'
-Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center", "Offline voice commands", "Stopwatch and countdown timers", "Calendar and local reminders", "Live weather" }[index]' -Description 'New productivity page labels including Calendar and Weather'
+Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage, TimersPage, CalendarPage, WeatherPage, MediaPage };' -Description 'Route all current Notch pages including Media Player'
+Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center", "Offline voice commands", "Stopwatch and countdown timers", "Calendar and local reminders", "Live weather", "Windows media player and visualizer" }[index]' -Description 'New productivity page labels including Media Player'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking;' -New 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking; BatteryAlertsCheck.IsChecked = _settings.BatteryAlertsEnabled;' -Description 'Load battery alert setting'
 Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true;' -New '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true; _settings.BatteryAlertsEnabled = BatteryAlertsCheck.IsChecked == true;' -Description 'Save battery alert setting'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkText;' -New 'NetworkText.Text = _stats.NetworkText; UpdateDashboardExtras();' -Description 'Refresh alerts and daily score with system stats'
-Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeVoiceCommands();' + [Environment]::NewLine + '        InitializeTimerTools();' + [Environment]::NewLine + '        InitializeCalendar();' + [Environment]::NewLine + '        InitializeWeatherSettings();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize dashboard, voice, timers, calendar, weather and live Study status'
+Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeVoiceCommands();' + [Environment]::NewLine + '        InitializeTimerTools();' + [Environment]::NewLine + '        InitializeCalendar();' + [Environment]::NewLine + '        InitializeWeatherSettings();' + [Environment]::NewLine + '        InitializeMediaControls();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize all productivity services and live Study status'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)_loadingSettings = false;\s*ApplyEyeAppearance\(\);\s*ScheduleBlink\(\);' -Replacement '_loadingSettings = false; ApplyEyeAppearance(); ApplyAppTheme(); ScheduleBlink();' -Description 'Apply selected light or dark app palette during initial settings load'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)_storage\.Save\(_settings\);\s*ApplyEyeAppearance\(\);\s*ScheduleBlink\(\);' -Replacement '_storage.Save(_settings); ApplyEyeAppearance(); ApplyAppTheme(); ScheduleBlink();' -Description 'Apply theme changes immediately when settings are saved'
 Replace-ExactlyOnce -Path $windowCode -Old '        _expanded = true;' -New '        _expanded = true;' + [Environment]::NewLine + '        ApplyAppTheme();' -Description 'Apply expanded light theme when opening the Notch'
