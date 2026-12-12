@@ -21,14 +21,17 @@ class FakeTkApp:
     def __init__(self):
         self.pending = []
         self.lock = threading.Lock()
+        self.pending_event = threading.Event()
 
     def after(self, delay_ms, callback):
         with self.lock:
             self.pending.append(callback)
+            self.pending_event.set()
 
     def run_pending(self):
         with self.lock:
             pending, self.pending = self.pending, []
+            self.pending_event.clear()
         for callback in pending:
             callback()
 
@@ -51,14 +54,16 @@ class StudyBridgeIntegrationTests(unittest.TestCase):
             self.file_patch.stop()
             self.temp.cleanup()
 
-    def start_bridge(self, status_provider=None):
+    def start_bridge(self, status_provider=None, settings_provider=None, settings_updater=None):
         provider = status_provider or (lambda: {
             "phase": "STUDY", "remaining_seconds": 3600, "parent_break_left": 0,
             "is_break": False, "quick_study_active": False,
             "manual_pause": False, "study_day": "2026-12-12"})
         return _bridge.start_study_control_bridge(
             self.app, {"start_study": lambda: self.calls.append("start_study")},
-            self.logs.append, provider)
+            self.logs.append, provider,
+            settings_provider=settings_provider,
+            settings_updater=settings_updater)
 
     def url(self, server=None):
         target = server or self.server
@@ -142,6 +147,123 @@ class StudyBridgeIntegrationTests(unittest.TestCase):
             second.cleanup()
         self.assertFalse(os.path.exists(
             os.path.join(self.temp.name, "notch_control_bridge.json")))
+
+    def tk_request(self, url, method="GET", payload=None, headers=None):
+        """Make a request while servicing one queued callback on the fake Tk thread."""
+        result = []
+        worker = threading.Thread(
+            target=lambda: result.append(self.request(url, method, payload, headers)),
+            daemon=True,
+        )
+        worker.start()
+        if not self.app.pending_event.wait(timeout=1.5):
+            worker.join(timeout=0.2)
+            self.fail("The Study settings callback was not dispatched to Tk.")
+        self.app.run_pending()
+        worker.join(timeout=2.0)
+        self.assertFalse(worker.is_alive(), "The Study bridge worker did not receive the Tk callback result.")
+        self.assertEqual(len(result), 1)
+        return result[0]
+
+    def test_settings_snapshot_is_authenticated_and_read_on_tk_thread(self):
+        main_thread = threading.get_ident()
+        callback_threads = []
+        snapshot = {
+            "version": 2,
+            "values": {"study_time": 7200, "active_mode": "cyclic"},
+            "editable_keys": ["study_time", "active_mode"],
+            "password_configured": True,
+            "notes": ["Password values are never exported."],
+        }
+
+        def provider():
+            callback_threads.append(threading.get_ident())
+            return snapshot
+
+        other = self.start_bridge(settings_provider=provider)
+        try:
+            self.assertEqual(self.metadata()["bridge_protocol"], 2)
+            code, body = self.request(self.url(other) + "/settings")
+            self.assertEqual(code, 403)
+            code, body = self.tk_request(
+                self.url(other) + "/settings",
+                headers={"X-LxH-Token": other.token},
+            )
+            self.assertEqual(code, 200)
+            self.assertEqual(body["settings"]["values"]["study_time"], 7200)
+            self.assertTrue(body["settings"]["password_configured"])
+            self.assertNotIn("password", body["settings"]["values"])
+            self.assertEqual(callback_threads, [main_thread])
+        finally:
+            other.cleanup()
+
+    def test_settings_update_is_authenticated_validated_and_dispatched_to_tk(self):
+        main_thread = threading.get_ident()
+        calls = []
+        snapshot = {
+            "version": 2,
+            "values": {"study_time": 7200},
+            "editable_keys": ["study_time"],
+            "password_configured": False,
+            "notes": [],
+        }
+
+        def updater(patch):
+            calls.append((threading.get_ident(), patch))
+            if "password" in patch:
+                raise ValueError("Sensitive Study settings cannot be changed here.")
+            return snapshot
+
+        other = self.start_bridge(
+            settings_provider=lambda: snapshot,
+            settings_updater=updater,
+        )
+        try:
+            code, body = self.request(
+                self.url(other) + "/settings", "POST",
+                {"token": "wrong-token", "settings": {"study_time": 7200}},
+            )
+            self.assertEqual(code, 403)
+            self.assertEqual(calls, [])
+
+            code, body = self.tk_request(
+                self.url(other) + "/settings", "POST",
+                {"token": other.token, "settings": {"study_time": 7200}},
+            )
+            self.assertEqual(code, 200)
+            self.assertTrue(body["accepted"])
+            self.assertEqual(calls, [(main_thread, {"study_time": 7200})])
+
+            code, body = self.tk_request(
+                self.url(other) + "/settings", "POST",
+                {"token": other.token, "settings": {"password": "1234"}},
+            )
+            self.assertEqual(code, 422)
+            self.assertIn("Sensitive", body["message"])
+            self.assertEqual(len(calls), 2)
+        finally:
+            other.cleanup()
+
+    def test_settings_endpoint_rejects_oversized_payloads_and_unavailable_provider(self):
+        other = self.start_bridge()
+        try:
+            code, body = self.request(
+                self.url(other) + "/settings", "POST",
+                b"x" * (65536 + 1),
+            )
+            self.assertEqual(code, 413)
+        finally:
+            other.cleanup()
+
+        missing = self.start_bridge(settings_updater=lambda patch: {})
+        try:
+            code, body = self.request(
+                self.url(missing) + "/settings",
+                headers={"X-LxH-Token": missing.token},
+            )
+            self.assertEqual(code, 503)
+        finally:
+            missing.cleanup()
 
     def test_bridge_commands_match_notch_buttons_and_python_callbacks(self):
         overlay_root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
