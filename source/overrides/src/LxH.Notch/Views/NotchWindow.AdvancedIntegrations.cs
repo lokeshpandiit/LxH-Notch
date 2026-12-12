@@ -1,5 +1,8 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Threading;
+using System.IO;
+using LxH.Notch.Models;
 using Microsoft.Win32;
 using LxH.Notch.Services;
 
@@ -337,7 +340,7 @@ public partial class NotchWindow
         if (dialog.ShowDialog(this) != true) return;
         try
         {
-            _calendarIcsService.ExportFile(dialog.FileName, _calendarService?.Events ?? Array.Empty<Models.CalendarEventItem>());
+            _calendarIcsService.ExportFile(dialog.FileName, _calendarService is null ? Enumerable.Empty<CalendarEventItem>() : _calendarService.Events);
             CalendarStatusText.Text = $"Calendar exported · {dialog.FileName}";
         }
         catch (Exception ex) { CalendarStatusText.Text = "Could not export calendar · " + ex.Message; }
