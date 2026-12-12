@@ -441,7 +441,8 @@ Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZ
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
 Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts and Voice navigation tabs'
-Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="8,7"/>' -Description 'Fit ten compact navigation tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="6,6"/>' -Description 'Fit compact navigation tabs including offline voice'
+Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Margin" Value="3,0"/>' -New '<Setter Property="Margin" Value="2,0"/>' -Description 'Keep all navigation tabs within the expanded Notch'
 
 $studyMarker = '          <Grid x:Name="StudyPage" Visibility="Collapsed">'
 $screenshotPage = @'
