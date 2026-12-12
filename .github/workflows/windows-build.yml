@@ -157,6 +157,22 @@ jobs:
           if (-not $browserAutoHide.Contains('private static bool IsShellOrInstallerProcess(string? processName)')) { throw 'Browser auto-hide must also defer during Windows shell and installer hand-off.' }
           if (-not $browserAutoHide.Contains('IsBrowserProcess(foreground) || IsShellOrInstallerProcess(foreground)')) { throw 'The browser auto-hide startup guard does not wait for a real foreground app.' }
           Write-Output 'Startup exception logging, explicit guarded Notch creation and first-launch browser auto-hide protection validated.'
+          $clipboardService = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ClipboardHistoryService.cs') -Raw
+          foreach ($required in @('ClipboardRetryCount','GetClipboardSequenceNumber()','sequenceBefore','sequenceAfter','if (sequenceBefore != sequenceAfter)','DataFormats.Dib','DataFormats.GetDataFormat("PNG").Name','Thread.CurrentThread.GetApartmentState() == ApartmentState.STA','_pendingPersist','_pendingImageCleanup','CleanupPendingImages();','File.Move(tempPath, path)','ExecuteClipboardWrite')) {
+            if (-not $clipboardService.Contains($required)) { throw "Clipboard reliability protection is missing: $required" }
+          }
+          foreach ($required in @('var hasText = TryReadText(data, out var text);','var hasImage = TryReadImage(data, out var image) && image is not null;','Entries.Take(5).Any')) {
+            if (-not $clipboardService.Contains($required)) { throw "Mixed-format clipboard handling or deduplication is missing: $required" }
+          }
+          $screenshotService = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/ScreenshotCaptureService.cs') -Raw
+          foreach ($required in @('GetVirtualScreenBounds()','MaximumCapturePixels','CopyFromScreen','File.Move(tempPath, fullPath, overwrite: true)','ClipboardRetryCount','Windows clipboard is busy','capture.log')) {
+            if (-not $screenshotService.Contains($required)) { throw "Screenshot reliability protection is missing: $required" }
+          }
+          $regionSelector = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/RegionSelectWindow.cs') -Raw
+          foreach ($required in @('GetPhysicalCursorPos','GetPhysicalScreenPosition','ScreenshotCaptureService.GetVirtualScreenBounds().Contains(region)')) {
+            if (-not $regionSelector.Contains($required)) { throw "Physical-pixel screenshot selection safeguard is missing: $required" }
+          }
+          Write-Output 'Clipboard mixed-format/retry/persistence protections, atomic screenshot saving, clipboard-copy retries and physical-pixel region selection validated.'
           Write-Output 'Compact Notch XML, all tabs, startup settings, animated expansion, resize, centring, clock, theme, drag, DPI manifest and display-change recovery validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
