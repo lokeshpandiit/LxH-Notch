@@ -52,6 +52,16 @@
 - [ ] In-place upgrade test on the user's existing PC, including settings/data preservation
 - [ ] Remove the Study tray recovery icon only after the Notch controls and recovery paths pass manual tests
 
+## Part 6 — Stability & Reliability
+
+- [x] Guard explicit Notch window creation so startup exceptions are logged instead of silently terminating during window construction
+- [x] Add dispatcher, process-level and unobserved-task diagnostics at `%LocalAppData%\\LxH Notch\\Logs\\startup.log`
+- [x] Prevent Browser Auto-Hide from immediately hiding the Notch when the app is first launched while a browser is already in the foreground
+- [ ] Verify first launch from Start Menu and desktop while Brave/Chrome/Edge are open
+- [ ] Verify browser auto-hide arms only after leaving the initial browser session and still restores the Notch correctly
+- [ ] Verify notification-area Show/Hide/Exit behaviour after first launch and after restart
+- [ ] If the app still fails on the target laptop, use the startup log to identify the exact failing component before changing other features
+
 ## Release gate
 
 Part 1's implementation is complete in the working branch. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
