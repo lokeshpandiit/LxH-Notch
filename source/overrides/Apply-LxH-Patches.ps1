@@ -246,4 +246,34 @@ Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Collap
 Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyeSize = EyeSizeSlider.Value; _settings.EyeSpacing = EyeSpacingSlider.Value; _settings.EyeGlow = EyeGlowSlider.Value; _settings.BlinkIntervalSeconds = BlinkSlider.Value;' -New '_settings.EyeSize = EyeSizeSlider.Value; _settings.EyeSpacing = EyeSpacingSlider.Value; _settings.EyeGlow = EyeGlowSlider.Value; _settings.BlinkIntervalSeconds = BlinkSlider.Value; ApplyNotchCustomizationFromUi();' -Description 'Persist Notch customization with other settings'
 
 
+
+# Copy the local authenticated command bridge into the bundled Study engine.
+$studyEngineOverlay = Join-Path $PSScriptRoot 'src/LxH.Notch/StudyEngine/study_control_bridge.py'
+if (-not (Test-Path -LiteralPath $studyEngineOverlay)) {
+    throw "The maintained Study bridge helper is missing from the overlay: $studyEngineOverlay"
+}
+$studyEngineTarget = Join-Path $project 'StudyEngine'
+New-Item -ItemType Directory -Path $studyEngineTarget -Force | Out-Null
+Copy-Item -LiteralPath $studyEngineOverlay -Destination (Join-Path $studyEngineTarget 'study_control_bridge.py') -Force
+
+# Show the original Study Mode controls inside the Notch. Each button dispatches to
+# the original Python function through a loopback-only token-authenticated bridge.
+$studyControlsMarker = '<TextBlock x:Name="StudyStatusText" Text="Study module is not prepared yet." Foreground="#A8BFFF" FontSize="10" TextWrapping="Wrap" Margin="0,11,0,0"/>'
+$studyControlsBlock = @'
+                    <TextBlock Text="STUDY CONTROL CENTER" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,12,0,7"/>
+                    <WrapPanel>
+                      <Button Content="Start Study" Tag="start_study" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Quick Study" Tag="quick_study" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Show Timer" Tag="show_timer" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Hide Timer" Tag="hide_timer" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Today's Tasks" Tag="today_tasks" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Edit Tasks" Tag="edit_tasks" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Study Records" Tag="study_records" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Settings" Tag="settings" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Reset Today" Tag="reset_today" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Exit Today" Tag="exit_today" Click="StudyControl_Click" Margin="2"/>
+                    </WrapPanel>
+'@ + $studyControlsMarker
+Replace-ExactlyOnce -Path $xamlPath -Old $studyControlsMarker -New $studyControlsBlock -Description 'Expose original Study tray controls inside the Notch'
+
 Write-Output 'LxH Notch maintained source overlay applied successfully.'
