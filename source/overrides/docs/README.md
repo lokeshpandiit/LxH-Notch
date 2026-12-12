@@ -7,6 +7,7 @@ LxH Notch is a compact, top-centred Windows productivity hub. The small dark pil
 - Compact floating notch with smooth hover expansion, click-to-toggle and browser-aware hide behaviour.
 - Resize width/height, drag to a preferred screen position, save the default position, reset it, and independently show or hide the clock.
 - Saved appearance and position settings are restored when the app restarts.
+- An optional Reduced Motion setting disables hover expansion animations; smooth transitions remain the default.
 - Dark and Light appearance modes, Living Eyes customization and blink animation.
 
 ## Productivity modules
@@ -20,10 +21,12 @@ LxH Notch is a compact, top-centred Windows productivity hub. The small dark pil
 - Local Notification Center for app alerts and reminders.
 - Stopwatch, countdown and 25/5 Pomodoro focus/break cycle.
 - Local Calendar events and reminders. Events are stored on this PC and reminders appear in the Notification Center.
-- Current Weather by city using Open-Meteo. Weather lookup requires an internet connection.
+- Calendar interoperability: import/export `.ics` files and manually refresh a read-only HTTP(S) iCalendar feed. Synced feed events are kept separate from local events. Recurrence rules are shown in event notes but recurring occurrences are not expanded; Google/Outlook account OAuth and two-way sync are not included.
+- Current Weather by city using Open-Meteo, including a seven-day forecast with daily high/low and precipitation chance. Weather lookup requires an internet connection.
 - Windows Media Session controls for the current supported media session, including title, artist, album, available artwork and Play/Pause/Previous/Next.
 - Optional live audio spectrum visualizer. It is OFF by default and processes system output in memory; LxH does not save or record the audio.
-- Optional local foreground-app screen-time tracking. It records process names and usage seconds only, keeps 30 days and can be disabled or cleared.
+- Optional local foreground-app screen-time tracking. It records process names and usage seconds only, keeps 30 days and can be disabled or cleared. The Settings view includes 1/7/30-day app/day usage bars and CSV export.
+- Disk usage by ready local drive and live network throughput/cumulative session counters. These metrics are read locally and are not persisted.
 - Smart battery alerts.
 
 ## Study Mode compatibility
@@ -43,12 +46,12 @@ Offline voice commands use Windows' installed offline speech recognizer when ava
 
 ## Build and validation
 
-GitHub Actions assembles and verifies the pinned source archive, applies the maintained overlay, builds and embeds the Study runtime, validates the Study Python scripts, restores and builds the WPF project, publishes the self-contained single-file executable, compiles the installer and smoke-tests per-user install/uninstall.
+GitHub Actions assembles and verifies the pinned source archive, applies the maintained overlay, builds and embeds the Study runtime, validates the Study Python scripts, tests atomic storage and iCalendar parsing/export, restores and builds the WPF project, publishes the self-contained single-file executable, compiles the installer and smoke-tests per-user install/uninstall.
 
 CI cannot replace interactive testing on the target Windows 11 laptop. Before removing the Study tray recovery icon or treating the app as a stable release, manually verify clipboard capture and previews, screenshot selection/copy/save, media session controls and visualizer, offline speech recognition, notch dragging/resizing on the actual display, Study UAC, hosts-file blocking/restoration, watchdog recovery, all shortcuts, Parent Break, tasks, password workflows, live Study synchronization and upgrade/data preservation. The PR remains a draft until those tests pass.
 
 ## Privacy
 
-Clipboard capture, screen-time tracking and the audio spectrum visualizer are opt-in. Clipboard history stays on this PC. Screen-time data stores process names and usage seconds only. The audio visualizer does not save audio. Weather needs internet access; calendar events are local-only.
+Clipboard capture, screen-time tracking and the audio spectrum visualizer are opt-in. Clipboard history stays on this PC. Screen-time data stores process names and usage seconds only. The audio visualizer does not save audio. Weather needs internet access. Calendar entries remain local unless the user imports an .ics file or presses Sync for a read-only HTTP(S) feed; LxH does not upload calendar data.
 
 This is an original LxH implementation and does not include proprietary third-party source code or artwork.
