@@ -267,10 +267,12 @@ jobs:
         shell: pwsh
         run: |
           $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
-          python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw') (Join-Path $study 'study_control_bridge.py')
+          python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw') (Join-Path $study 'study_control_bridge.py') (Join-Path $study 'study_settings_bridge.py')
           $bridgeTest = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/tests/study_control_bridge_selftest.py'
-          python -m py_compile $bridgeTest
+          $settingsTest = Join-Path $env:GITHUB_WORKSPACE 'source/overrides/tests/study_settings_bridge_selftest.py'
+          python -m py_compile $bridgeTest $settingsTest
           python $bridgeTest
+          python $settingsTest
 
       - name: Test atomic local data recovery
         shell: pwsh
