@@ -31,8 +31,15 @@ class FakeBlocker:
         self.calls.append("unblock")
 
 
+class FixedDateTime(datetime):
+    @classmethod
+    def now(cls, tz=None):
+        fixed = cls(2026, 12, 12, 10, 0, 0)
+        return fixed if tz is None else fixed.replace(tzinfo=tz)
+
+
 def make_namespace():
-    now = datetime(2026, 12, 12, 10, 0, 0)
+    now = FixedDateTime(2026, 12, 12, 10, 0, 0)
     cfg = {
         "active_mode": "cyclic",
         "first_break": 600,
@@ -63,7 +70,7 @@ def make_namespace():
     calls = []
     ns = {
         "cfg": cfg,
-        "datetime": datetime,
+        "datetime": FixedDateTime,
         "timedelta": timedelta,
         "FIRST_BREAK": 600,
         "STUDY_TIME": 3600,
@@ -155,7 +162,7 @@ class StudySettingsBridgeTests(unittest.TestCase):
         self.assertIn("study", self.ns["blocker"].calls)
 
     def test_parent_break_remaining_uses_already_consumed_allowance(self):
-        now = datetime.now()
+        now = self.ns["datetime"].now()
         self.ns["parent_break_running"] = True
         self.ns["parent_break_start_timestamp"] = now - timedelta(seconds=300)
         self.ns["parent_break_left"] = 900
