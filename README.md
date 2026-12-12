@@ -24,7 +24,7 @@ The core shell includes:
 - Clipboard text, link and image history, local image previews, explicit capture enable/pause and clear action. Capture is off by default.
 - Full virtual-desktop and selected-region screenshot capture, preview, copy and PNG save.
 - Quick Launcher for Start Menu/Desktop shortcuts, paths and URLs.
-- Local Notification Center, stopwatch, countdown and 25/5 Pomodoro.
+- Local Notification Center, stopwatch, countdown and 25/5 Pomodoro; local JSON/text persistence uses atomic writes and last-valid backups where applicable.
 - Local Calendar events and five-minute reminder notifications.
 - Current weather by city via Open-Meteo (internet required).
 - Windows media-session metadata, available artwork and playback controls for supported media sessions.
@@ -43,11 +43,11 @@ The launcher prefers an existing `C:\\LxH_One_SlatePro` installation and does no
 - WPF app targets .NET 10.
 - The app is published as a self-contained, single-file Windows x64 executable; users do not need a separate .NET runtime.
 - Inno Setup produces a per-user installer with Start Menu shortcut, optional desktop shortcut and uninstaller.
-- Settings, clipboard items, notes, notifications, calendar events and Study data are stored outside the program directory so reinstalling does not intentionally overwrite user data.
+- Settings, clipboard items, notes, notifications, calendar events and Study data are stored outside the program directory so reinstalling does not intentionally overwrite user data. Notch-owned settings and list data are written atomically; recoverable JSON files retain the last valid version as a .bak companion.
 
 ## Validation
 
-GitHub Actions validates the pinned source archive, applies the maintained source overlay, checks the core Notch XAML and settings, validates the bundled Study Python scripts, builds the WPF app, publishes the self-contained Windows x64 executable, compiles the installer and smoke-tests per-user installation/uninstallation.
+GitHub Actions validates the pinned source archive, applies the maintained source overlay, checks the core Notch XAML and settings, runs a dependency-free atomic-storage recovery self-test, validates the bundled Study Python scripts, builds the WPF app, publishes the self-contained Windows x64 executable, compiles the installer and smoke-tests per-user installation/uninstallation.
 
 Automated CI cannot verify real pointer feel, screen scaling, physical multi-monitor behaviour, media providers, microphone availability or the Study companion's privileged blocking/recovery behaviour. These still need end-to-end checks on the target Windows 11 laptop before calling the build a stable release.
 

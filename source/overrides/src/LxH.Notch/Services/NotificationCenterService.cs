@@ -19,14 +19,11 @@ public sealed class NotificationCenterService
         _path = path;
         try
         {
-            if (File.Exists(_path))
-            {
-                var saved = JsonSerializer.Deserialize<List<AppNotification>>(File.ReadAllText(_path)) ?? new();
-                foreach (var item in saved.OrderByDescending(x => x.CreatedAt).Take(100))
-                    Entries.Add(item);
-            }
+            var saved = AtomicFileStorage.ReadJson<List<AppNotification>>(_path, Options) ?? new();
+            foreach (var item in saved.OrderByDescending(x => x.CreatedAt).Take(100))
+                Entries.Add(item);
         }
-        catch { /* A corrupt inbox must not prevent the Notch from starting. */ }
+        catch { /* A damaged inbox must not prevent the Notch from starting. */ }
     }
 
     public void Add(string title, string message, string kind = "Info")
@@ -53,18 +50,17 @@ public sealed class NotificationCenterService
     public void Clear()
     {
         Entries.Clear();
-        Persist();
+        Persist(clearBackup: true);
     }
 
-    private void Persist()
+    private void Persist(bool clearBackup = false)
     {
         try
         {
-            var directory = Path.GetDirectoryName(_path);
-            if (!string.IsNullOrWhiteSpace(directory)) Directory.CreateDirectory(directory);
-            File.WriteAllText(_path, JsonSerializer.Serialize(Entries.ToList(), Options));
+            AtomicFileStorage.WriteJson(_path, Entries.ToList(), Options);
+            if (clearBackup) AtomicFileStorage.DeleteBackup(_path);
         }
         catch { /* Inbox storage must never interrupt timers or alerts. */ }
-        Changed?.Invoke(this, EventArgs.Empty);
+        finally { Changed?.Invoke(this, EventArgs.Empty); }
     }
 }

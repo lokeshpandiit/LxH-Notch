@@ -95,6 +95,18 @@
 - [ ] Complete settings audit: ensure all existing Study settings and Notch preferences are exposed, persisted, and applied without rewriting original config/state keys
 - [ ] Verify status reconnection after Study Mode restarts and graceful disconnected state when it is closed
 
+
+## Part 9 — Local Data Integrity & Recovery
+
+- [x] Atomic same-directory writes with disk flush before replacement
+- [x] Keep the previous valid version as a .bak file for settings, file shelf, clipboard lists, calendar data, notifications, screen-time data and Quick Notes
+- [x] Recover corrupt JSON from the last valid backup and preserve the damaged copy for diagnostics
+- [x] Restore recovered backups without overwriting the known-good backup
+- [x] Clear screen-time history and notification history without leaving recoverable stale backup copies
+- [x] Apply the additive Study bridge patch through an atomic replacement while preserving the original Study script backup
+- [x] Add a dependency-free .NET self-test for atomic writes, backup recovery, quarantine, restore and clear behaviour
+- [ ] Target-PC verification: simulate an interrupted save, verify .bak recovery, check the corrupt-file copy, and confirm Clear removes private history and its backup
+
 ## Release gate
 
 Part 1's implementation is complete in the working branch. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.

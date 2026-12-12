@@ -190,7 +190,7 @@ public partial class NotchWindow
     {
         try
         {
-            File.WriteAllText(_storage.NotesPath, NotesBox.Text);
+            AtomicFileStorage.WriteAllText(_storage.NotesPath, NotesBox.Text);
             UpdatePinnedNote();
             StatusText.Text = "Notes saved locally";
         }

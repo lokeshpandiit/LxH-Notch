@@ -53,6 +53,38 @@ Replace-RegexExactlyOnce -Path $projectFile -Pattern '(?s)<ItemGroup>\s*<Content
 '@ -Description 'Embed the complete Study Engine bundle into the app executable'
 
 $settingsService = Join-Path $project 'Services/SettingsService.cs'
+Replace-RegexExactlyOnce -Path $settingsService -Pattern '(?s)    public AppSettings Load\(\)\s*\{.*?\n    \}' -Replacement @'
+    public AppSettings Load()
+    {
+        try { return AtomicFileStorage.ReadJson<AppSettings>(SettingsPath) ?? new AppSettings(); }
+        catch { return new AppSettings(); }
+    }
+'@ -Description 'Recover Notch settings from the last valid local backup'
+
+Replace-RegexExactlyOnce -Path $settingsService -Pattern '(?s)    public void Save\(AppSettings settings\)\s*\{.*?\n    \}' -Replacement @'
+    public void Save(AppSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+        AtomicFileStorage.WriteJson(SettingsPath, settings);
+    }
+'@ -Description 'Atomically persist Notch preferences with a previous-version backup'
+
+Replace-RegexExactlyOnce -Path $settingsService -Pattern '(?s)    public List<T> LoadList<T>\(string path\)\s*\{.*?\n    \}' -Replacement @'
+    public List<T> LoadList<T>(string path)
+    {
+        try { return AtomicFileStorage.ReadJson<List<T>>(path) ?? new List<T>(); }
+        catch { return new List<T>(); }
+    }
+'@ -Description 'Recover local list data from the last valid JSON backup'
+
+Replace-RegexExactlyOnce -Path $settingsService -Pattern '(?s)    public void SaveList<T>\(string path, IEnumerable<T> items\)\s*\{.*?\n    \}' -Replacement @'
+    public void SaveList<T>(string path, IEnumerable<T> items)
+    {
+        ArgumentNullException.ThrowIfNull(items);
+        AtomicFileStorage.WriteJson(path, items.ToList());
+    }
+'@ -Description 'Atomically persist Notch list data with a previous-version backup'
+
 Replace-ExactlyOnce -Path $settingsService -Old 'public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' -New ('public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' + [Environment]::NewLine + '    public string NotificationsPath => Path.Combine(DataDirectory, "notifications.json");' + [Environment]::NewLine + '    public string CalendarPath => Path.Combine(DataDirectory, "calendar-events.json");') -Description 'Persistent local notifications and calendar paths'
 
 
@@ -264,6 +296,10 @@ $launcherReplacement = @'
 '@
 Replace-RegexExactlyOnce -Path $studyService -Pattern $launcherPattern -Replacement $launcherReplacement -Description 'Elevated Study watchdog launch with UAC consent'
 
+
+$studyService = Join-Path $project 'Services/StudyModeService.cs'
+Replace-ExactlyOnce -Path $studyService -Old 'File.WriteAllText(scriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));' -New 'AtomicFileStorage.WriteAllText(scriptPath, updated, createBackup: true);' -Description 'Atomically apply the additive Study bridge patch while preserving the previous script'
+
 # Remove the duplicate namespace import from the original code-behind.
 $windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
 $lines = [IO.File]::ReadAllLines($windowCode)
@@ -277,6 +313,9 @@ foreach ($line in $lines) {
     $kept.Add($line)
 }
 [IO.File]::WriteAllLines($windowCode, $kept, [Text.UTF8Encoding]::new($false))
+
+
+Replace-ExactlyOnce -Path $windowCode -Old 'private void LoadNotes() { try { if (File.Exists(_storage.NotesPath)) NotesBox.Text = File.ReadAllText(_storage.NotesPath); } catch { } }' -New 'private void LoadNotes() { NotesBox.Text = AtomicFileStorage.ReadTextWithBackup(_storage.NotesPath) ?? string.Empty; }' -Description 'Recover Quick Notes from the last valid local text backup'
 
 # Dashboard summary now reflects opt-in local screen-time data instead of a placeholder.
 $xamlPath = Join-Path $project 'Views/NotchWindow.xaml'

@@ -148,6 +148,14 @@ jobs:
           foreach ($required in @('NotchBrandText','NotchNameBox','AlwaysShowMusicIndicatorCheck','MusicReactiveEyesCheck','MusicDanceModeCheck','MusicIndicatorPanel','MusicProgressBar','EyeLeftTranslate','EyeRightTranslate')) {
             if (-not $eyeUi.Contains('x:Name="' + $required + '"')) { throw "Compact activity UI element is missing: $required" }
           }
+          $atomicStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/AtomicFileStorage.cs') -Raw
+          foreach ($required in @('FileOptions.WriteThrough','Flush(flushToDisk: true)','File.Move(tempPath, fullPath, overwrite: true)','ReadJson<T>','PreserveDamagedFile','DeleteFileAndBackup')) {
+            if (-not $atomicStorage.Contains($required)) { throw "Atomic local storage safety is missing: $required" }
+          }
+          $settingsStorage = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Services/SettingsService.cs') -Raw
+          foreach ($required in @('AtomicFileStorage.ReadJson<AppSettings>','AtomicFileStorage.WriteJson(SettingsPath','AtomicFileStorage.ReadJson<List<T>>','AtomicFileStorage.WriteJson(path')) {
+            if (-not $settingsStorage.Contains($required)) { throw "Settings/list backup integration is missing: $required" }
+          }
           $activitySettings = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
           foreach ($required in @('NotchBrandName','AlwaysShowMusicIndicator','MusicReactiveEyesEnabled { get; set; } = true;','MusicDanceModeEnabled')) {
             if (-not $activitySettings.Contains($required)) { throw "Persisted compact activity preference is missing: $required" }
@@ -246,6 +254,11 @@ jobs:
         run: |
           $study = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine'
           python -m py_compile (Join-Path $study 'study_mode.pyw') (Join-Path $study 'blocker.py') (Join-Path $study 'watchdog.pyw') (Join-Path $study 'study_control_bridge.py')
+
+      - name: Test atomic local data recovery
+        shell: pwsh
+        run: |
+          dotnet run --project "$env:GITHUB_WORKSPACE/source/overrides/tests/AtomicFileStorage.SelfTest.csproj" --configuration Release
 
       - name: Remove Python validation bytecode from release tree
         shell: pwsh

@@ -101,7 +101,7 @@ public sealed class ScreenTimeService
         _lastCaptureTimestamp = Stopwatch.GetTimestamp();
         try
         {
-            if (File.Exists(_filePath)) File.Delete(_filePath);
+            AtomicFileStorage.DeleteFileAndBackup(_filePath);
         }
         catch
         {
@@ -111,20 +111,18 @@ public sealed class ScreenTimeService
 
     public void Flush()
     {
-        _unflushedSeconds = 0;
         try
         {
             var cutoff = DateTime.Today.AddDays(-30).ToString("yyyy-MM-dd");
             foreach (var oldDate in _days.Keys.Where(date => string.CompareOrdinal(date, cutoff) < 0).ToArray())
                 _days.Remove(oldDate);
 
-            var tempPath = _filePath + ".tmp";
-            File.WriteAllText(tempPath, JsonSerializer.Serialize(_days, JsonOptions));
-            File.Move(tempPath, _filePath, overwrite: true);
+            AtomicFileStorage.WriteJson(_filePath, _days, JsonOptions);
+            _unflushedSeconds = 0;
         }
         catch
         {
-            // Tracking is best-effort; a locked or full disk must not crash the Notch.
+            // Keep the in-memory data and retry on the next flush; storage is best-effort.
         }
     }
 
@@ -132,8 +130,7 @@ public sealed class ScreenTimeService
     {
         try
         {
-            if (!File.Exists(_filePath)) return;
-            var loaded = JsonSerializer.Deserialize<Dictionary<string, Dictionary<string, long>>>(File.ReadAllText(_filePath));
+            var loaded = AtomicFileStorage.ReadJson<Dictionary<string, Dictionary<string, long>>>(_filePath, JsonOptions);
             if (loaded is null) return;
             foreach (var day in loaded)
             {
@@ -146,7 +143,7 @@ public sealed class ScreenTimeService
         }
         catch
         {
-            // Start with an empty in-memory history if the local file is damaged.
+            // Start with an empty in-memory history if both the file and its backup are damaged.
         }
     }
 
