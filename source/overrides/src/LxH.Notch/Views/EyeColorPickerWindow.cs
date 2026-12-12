@@ -31,7 +31,7 @@ internal sealed class EyeColorPickerWindow : Window
     public EyeColorPickerWindow(string title, string initialColor)
     {
         Title = title;
-        Width = 360;
+        Width = 390;
         SizeToContent = SizeToContent.Height;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         ResizeMode = ResizeMode.NoResize;
