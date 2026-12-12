@@ -36,8 +36,8 @@ public sealed class OfflineVoiceCommandService : IDisposable
     private SpeechRecognitionEngine? _engine;
     private bool _disposed;
 
-    public event EventHandler<string>? CommandRecognized;
-    public event EventHandler<string>? StatusChanged;
+    public event Action<string>? CommandRecognized;
+    public event Action<string>? StatusChanged;
     public bool IsListening => _engine is not null;
     public IReadOnlyList<string> SupportedCommands => Commands;
 
@@ -78,7 +78,7 @@ public sealed class OfflineVoiceCommandService : IDisposable
             _engine = engine;
 
             var message = $"Listening locally · {recognizer.Culture.Name}";
-            StatusChanged?.Invoke(this, message);
+            StatusChanged?.Invoke(message);
             return message;
         }
         catch
@@ -98,7 +98,7 @@ public sealed class OfflineVoiceCommandService : IDisposable
         engine.RecognizeCompleted -= OnRecognizeCompleted;
         try { engine.RecognizeAsyncCancel(); } catch { /* It may already be stopped. */ }
         try { engine.Dispose(); } catch { /* Dispose must not interrupt app shutdown. */ }
-        StatusChanged?.Invoke(this, "Voice commands stopped · microphone released");
+        StatusChanged?.Invoke("Voice commands stopped · microphone released");
     }
 
     private void OnSpeechRecognized(object? sender, SpeechRecognizedEventArgs e)
@@ -106,15 +106,15 @@ public sealed class OfflineVoiceCommandService : IDisposable
         if (e.Result.Confidence < 0.60) return;
         var phrase = e.Result.Text.Trim();
         if (Commands.Contains(phrase, StringComparer.OrdinalIgnoreCase))
-            CommandRecognized?.Invoke(this, phrase.ToLowerInvariant());
+            CommandRecognized?.Invoke(phrase.ToLowerInvariant());
     }
 
     private void OnRecognizeCompleted(object? sender, RecognizeCompletedEventArgs e)
     {
         if (e.Error is not null)
-            StatusChanged?.Invoke(this, "Voice recognition stopped · " + e.Error.Message);
+            StatusChanged?.Invoke("Voice recognition stopped · " + e.Error.Message);
         else if (e.Cancelled)
-            StatusChanged?.Invoke(this, "Voice commands stopped");
+            StatusChanged?.Invoke("Voice commands stopped");
     }
 
     public void Dispose()
