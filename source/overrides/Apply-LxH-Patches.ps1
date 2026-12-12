@@ -422,7 +422,7 @@ $xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
 Replace-ExactlyOnce -Path $xamlPath -Old 'Title="LxH Notch" Width="420" Height="58"' -New 'Title="LxH Notch" Width="220" Height="38"' -Description 'Compact MacBook-style default Notch size'
 Replace-ExactlyOnce -Path $xamlPath -Old '<StackPanel Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="LxH"' -New '<StackPanel x:Name="NotchBranding" Grid.Column="0" Orientation="Horizontal" VerticalAlignment="Center"><TextBlock Text="LxH"' -Description 'Keep compact Notch branding independent from the hover-expanded drag handle'
 Replace-ExactlyOnce -Path $xamlPath -Old '<DockPanel Grid.Row="0" LastChildFill="False" Margin="4,0,4,10">' -New '<DockPanel Grid.Row="0" LastChildFill="False" Margin="4,0,4,10" MouseLeftButtonDown="NotchDragArea_MouseLeftButtonDown">' -Description 'Use the visible expanded header as a reliable Notch drag handle'
-Replace-ExactlyOnce -Path $xamlPath -Old 'Drag the LxH label on the compact pill to move it. Size, position and clock preference are saved automatically.' -New 'Hover to expand, then drag the LxH NOTCH header to move it. Save the current position as default; size and clock preference save automatically.' -Description 'Explain the drag handle in the expanded Notch header'
+
 
 $themeRow = '<StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="Theme" Foreground="#D7D9E1" Width="105" VerticalAlignment="Center"/><ComboBox x:Name="ThemeCombo" Width="180" SelectionChanged="Settings_Changed"><ComboBoxItem Content="Pure Black"/><ComboBoxItem Content="Ember Dark"/><ComboBoxItem Content="Ocean Blue"/><ComboBoxItem Content="Silver Light"/></ComboBox></StackPanel>'
 $notchControls = $themeRow + @'
@@ -436,7 +436,7 @@ $notchControls = $themeRow + @'
                 <Button Content="Set current position as default" Click="SetPositionAsDefault_Click" Margin="0,0,7,0"/>
                 <Button Content="Reset position" Click="ResetNotchPosition_Click"/>
               </StackPanel>
-              <TextBlock Text="Drag the LxH label on the compact pill to move it. Size, position and clock preference are saved automatically." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,7"/>
+              <TextBlock Text="Hover to expand, then drag the LxH NOTCH header to move it. Save the current position as default; size and clock preference save automatically." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,0,0,7"/>
 '@
 Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Description 'Notch size, position and clock settings'
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
