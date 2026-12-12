@@ -147,4 +147,4 @@
 
 ## Release gate
 
-Parts 1–12 have substantial implementation in the working branch. Calendar feed sync is manual/read-only iCalendar, recurrence instances are not expanded, and provider-native two-way account sync is not yet implemented. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
+Parts 1–12 have substantial implementation in the working branch. Calendar feed sync is manual/read-only iCalendar, recurrence instances are not expanded, and provider-native two-way account sync is not yet implemented. The current calendar implementation expands common DAILY/WEEKLY/MONTHLY/YEARLY recurrence rules with a 100-occurrence and ten-year scan bound. Advanced BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY combinations remain unsupported. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
