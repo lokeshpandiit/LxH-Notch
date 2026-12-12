@@ -43,6 +43,7 @@ function Replace-RegexExactlyOnce {
 # Upgrade the WPF app to the latest supported LTS target. The immutable source archive stays pinned.
 $projectFile = Join-Path $project 'LxH.Notch.csproj'
 Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</TargetFramework>' -New '<TargetFramework>net10.0-windows</TargetFramework>' -Description '.NET 10 LTS target framework'
+Replace-ExactlyOnce -Path $projectFile -Old '</Project>' -New ('  <ItemGroup>' + [Environment]::NewLine + '    <PackageReference Include="System.Speech" Version="11.0.1" />' + [Environment]::NewLine + '  </ItemGroup>' + [Environment]::NewLine + '</Project>') -Description 'Bundle the offline Windows speech recognition library'
 Replace-RegexExactlyOnce -Path $projectFile -Pattern '(?s)<ItemGroup>\s*<Content Include="StudyEngine\\\*\*\\\*">.*?</ItemGroup>' -Replacement @'
   <ItemGroup>
     <EmbeddedResource Include="StudyEngineBundle.zip">
@@ -439,7 +440,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Descript
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
-Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher and Alerts navigation tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts and Voice navigation tabs'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="8,7"/>' -Description 'Fit ten compact navigation tabs'
 
 $studyMarker = '          <Grid x:Name="StudyPage" Visibility="Collapsed">'
@@ -467,8 +468,8 @@ Replace-ExactlyOnce -Path $xamlPath -Old $studyMarker -New ($screenshotPage + $s
 
 $windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
 Replace-ExactlyOnce -Path $windowCode -Old '        InitializeComponent();' -New '        _loadingSettings = true;'+[Environment]::NewLine+'        InitializeComponent();' -Description 'Suppress XAML initialization change events until controls are ready'
-Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -Description 'Screenshot page navigation mapping'
-Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -Description 'Screenshot page status label'
+Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage, VoicePage };' -Description 'Route all productivity tabs including offline voice'
+Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center", "Offline voice commands" }[index]' -Description 'Status labels for screenshot, launcher, alerts and voice pages'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
@@ -596,6 +597,22 @@ $pageMarkup = @'
             </DockPanel>
             <ListBox x:Name="NotificationsList" Grid.Row="1" DisplayMemberPath="DisplayText" Margin="5"/>
           </Grid>
+          <Grid x:Name="VoicePage" Visibility="Collapsed">
+            <ScrollViewer VerticalScrollBarVisibility="Auto">
+              <StackPanel Margin="12">
+                <TextBlock Text="OFFLINE VOICE COMMANDS" Foreground="#A8BFFF" FontSize="11" FontWeight="Bold"/>
+                <TextBlock Text="Voice recognition runs on this PC using an installed Windows speech recognizer. Press Start Listening to activate the microphone; press Stop to release it. LxH does not send or store microphone audio." Foreground="#A7AAB6" FontSize="10" TextWrapping="Wrap" Margin="0,7,0,12"/>
+                <StackPanel Orientation="Horizontal">
+                  <Button x:Name="VoiceStartButton" Content="Start Listening" Click="VoiceStart_Click" Margin="0,0,8,0"/>
+                  <Button x:Name="VoiceStopButton" Content="Stop" Click="VoiceStop_Click" IsEnabled="False"/>
+                </StackPanel>
+                <TextBlock x:Name="VoiceStatusText" Text="Offline voice is idle." Foreground="#A8BFFF" FontSize="10" TextWrapping="Wrap" Margin="0,10,0,12"/>
+                <TextBlock Text="SUPPORTED PHRASES" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,0,0,6"/>
+                <TextBlock Text="Start Study · Quick Study · Show Timer · Hide Timer · Show Tasks · Edit Tasks · Show Study Records · Start Parent Break · End Parent Break · Pause Resume Study&#10;Open Study · Open Clipboard · Open Notes · Open Settings · Open Launcher · Open Notifications · Open Voice Commands · Take Screenshot · Start Focus · Pause Focus · Reset Focus" Foreground="#D5D7E0" FontSize="10" TextWrapping="Wrap" LineHeight="18"/>
+                <TextBlock Text="If no offline recognizer appears, install an offline speech recognition language through Windows Settings → Time &amp; language → Language &amp; region. No cloud speech service is used." Foreground="#858A99" FontSize="9" TextWrapping="Wrap" Margin="0,12,0,0"/>
+              </StackPanel>
+            </ScrollViewer>
+          </Grid>
 '@
 $pagesEndOld = '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
 $pagesEndNew = $pageMarkup + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
@@ -610,7 +627,7 @@ Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settin
 Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true;' -New '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true; _settings.BatteryAlertsEnabled = BatteryAlertsCheck.IsChecked == true;' -Description 'Save battery alert setting'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkText;' -New 'NetworkText.Text = _stats.NetworkText; UpdateDashboardExtras();' -Description 'Refresh alerts and daily score with system stats'
-Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize dashboard and live Study status'
+Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeVoiceCommands();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize dashboard, offline voice controls and live Study status'
 Replace-ExactlyOnce -Path $windowCode -Old '        _storage.Save(_settings); SaveFileShelf();' -New '        PrepareDashboardExtrasForClose();' + [Environment]::NewLine + '        StopStudyStatusPolling();' + [Environment]::NewLine + '        _storage.Save(_settings); SaveFileShelf();' -Description 'Flush notes and stop Study polling before closing'
 
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void SaveNotes_Click\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
