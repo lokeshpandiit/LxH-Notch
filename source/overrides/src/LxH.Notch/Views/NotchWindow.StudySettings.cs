@@ -187,7 +187,7 @@ public partial class NotchWindow
         StudySettingsContentPanel.Children.Add(expander);
     }
 
-    private static ComboBox CreateStudyCombo(IEnumerable<string> choices)
+    private ComboBox CreateStudyCombo(IEnumerable<string> choices)
     {
         var combo = new ComboBox { MinWidth = 150, Height = 27, FontSize = 10 };
         foreach (var choice in choices) combo.Items.Add(choice);
