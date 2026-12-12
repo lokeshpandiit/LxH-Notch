@@ -43,6 +43,9 @@ function Replace-RegexExactlyOnce {
 # Upgrade the WPF app to the latest supported LTS target. The immutable source archive stays pinned.
 $projectFile = Join-Path $project 'LxH.Notch.csproj'
 Replace-ExactlyOnce -Path $projectFile -Old '<TargetFramework>net8.0-windows</TargetFramework>' -New '<TargetFramework>net10.0-windows</TargetFramework>' -Description '.NET 10 LTS target framework'
+$settingsService = Join-Path $project 'Services/SettingsService.cs'
+Replace-ExactlyOnce -Path $settingsService -Old 'public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' -New ('public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' + [Environment]::NewLine + '    public string NotificationsPath => Path.Combine(DataDirectory, "notifications.json");') -Description 'Persistent local notifications path'
+
 
 # Compile fix: C# does not permit a null-coalescing expression as a bare statement.
 $studyService = Join-Path $project 'Services/StudyModeService.cs'
@@ -169,7 +172,8 @@ Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Descript
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
-Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/>') -Description 'Screenshot capture navigation tab'
+Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher and Alerts navigation tabs'
+Replace-ExactlyOnce -Path $xamlPath -Old 'Padding="12,8"' -New 'Padding="8,7"' -Description 'Fit ten compact navigation tabs'
 
 $studyMarker = '          <Grid x:Name="StudyPage" Visibility="Collapsed">'
 $screenshotPage = @'
@@ -273,5 +277,70 @@ $studyControlsBlock = @'
                     </WrapPanel>
 '@ + $studyControlsMarker
 Replace-ExactlyOnce -Path $xamlPath -Old $studyControlsMarker -New $studyControlsBlock -Description 'Expose original Study tray controls inside the Notch'
+
+
+# Productivity features: auto-saved notes, quick launcher, in-app notifications, daily score and battery alerts.
+$notesOld = @'
+          <Grid x:Name="NotesPage" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <TextBox x:Name="NotesBox" Grid.Row="0" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#11131A" BorderBrush="#2B2E3A"/>
+            <Button Grid.Row="1" Content="Save notes" HorizontalAlignment="Right" Margin="5" Click="SaveNotes_Click"/>
+          </Grid>
+'@
+$notesNew = @'
+          <Grid x:Name="NotesPage" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+            <CheckBox x:Name="PinNotesCheck" Grid.Row="0" Content="Pin note on Home dashboard" Foreground="#E8EAF0" Margin="8,4,8,8" Checked="NotesPin_Changed" Unchecked="NotesPin_Changed"/>
+            <TextBox x:Name="NotesBox" Grid.Row="1" AcceptsReturn="True" TextWrapping="Wrap" VerticalScrollBarVisibility="Auto" Background="#11131A" BorderBrush="#2B2E3A" TextChanged="Notes_TextChanged"/>
+            <Button Grid.Row="2" Content="Save notes now" HorizontalAlignment="Right" Margin="5" Click="SaveNotes_Click"/>
+          </Grid>
+'@
+Replace-ExactlyOnce -Path $xamlPath -Old $notesOld -New $notesNew -Description 'Notes auto-save and pin interface'
+
+Replace-ExactlyOnce -Path $xamlPath -Old '<TextBlock Text="LIVE MODULES" Style="{StaticResource SmallLabel}"/><TextBlock Text="Music · Calendar · Weather" Foreground="#F3F4F8" FontSize="13" Margin="0,5,0,0"/><TextBlock Text="Connectors are in development; no sample data is shown." TextWrapping="Wrap" Style="{StaticResource SmallLabel}" Margin="0,5,0,0"/>' -New '<TextBlock Text="DAILY PRODUCTIVITY SCORE" Style="{StaticResource SmallLabel}"/><TextBlock x:Name="ProductivityScoreText" Text="—" Foreground="#F3F4F8" FontSize="24" FontWeight="SemiBold" Margin="0,4,0,0"/><TextBlock x:Name="ProductivityDetailText" Text="Start Study Mode to begin tracking" Foreground="#A7AAB6" FontSize="9" TextWrapping="Wrap" Margin="0,3,0,0"/><TextBlock x:Name="PinnedNoteLabel" Text="PINNED NOTE" Foreground="#A8BFFF" FontSize="9" FontWeight="Bold" Margin="0,8,0,2" Visibility="Collapsed"/><TextBlock x:Name="HomePinnedNote" Foreground="#D5D7E0" FontSize="10" TextWrapping="Wrap" Visibility="Collapsed"/>' -Description 'Productivity score dashboard and pinned note preview'
+
+Replace-ExactlyOnce -Path $xamlPath -Old '<CheckBox x:Name="BrowserAutoHideCheck" Content="Auto-hide Notch while using browsers" Foreground="#E8EAF0" Margin="0,8,0,0"/>' -New '<CheckBox x:Name="BatteryAlertsCheck" Content="Show low and critical battery alerts" Foreground="#E8EAF0" Margin="0,8,0,0" Checked="Settings_Changed" Unchecked="Settings_Changed"/><CheckBox x:Name="BrowserAutoHideCheck" Content="Auto-hide Notch while using browsers" Foreground="#E8EAF0" Margin="0,8,0,0"/>' -Description 'Battery alert preference'
+
+$pageMarkup = @'
+          <Grid x:Name="QuickLauncherPage" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="6">
+              <TextBox x:Name="LauncherSearchBox" MinWidth="300" FontSize="13" ToolTip="Search Start Menu apps, desktop shortcuts, paths or websites" TextChanged="QuickLauncherSearch_TextChanged" KeyDown="QuickLauncherSearch_KeyDown"/>
+              <Button Content="Open" DockPanel.Dock="Right" Click="QuickLauncherOpen_Click" Margin="6,0,0,0"/>
+            </DockPanel>
+            <ListBox x:Name="LauncherResults" Grid.Row="1" DisplayMemberPath="DisplayText" MouseDoubleClick="LauncherResult_DoubleClick" Margin="5"/>
+          </Grid>
+          <Grid x:Name="NotificationsPage" Visibility="Collapsed">
+            <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+            <DockPanel Grid.Row="0" Margin="6">
+              <TextBlock Text="LxH alerts and local app events" Foreground="#A7AAB6" FontSize="11" VerticalAlignment="Center"/>
+              <Button Content="Clear history" DockPanel.Dock="Right" Click="NotificationsClear_Click"/>
+            </DockPanel>
+            <ListBox x:Name="NotificationsList" Grid.Row="1" DisplayMemberPath="DisplayText" Margin="5"/>
+          </Grid>
+'@
+$pagesEndOld = '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
+$pagesEndNew = $pageMarkup + $newline + '        </Grid>' + $newline + '        <TextBlock Grid.Row="3" x:Name="StatusText"'
+Replace-ExactlyOnce -Path $xamlPath -Old $pagesEndOld -New $pagesEndNew -Description 'Quick Launcher and Notification Center content pages'
+
+
+# Keep the new pages in the original Tab_Click routing table.
+Replace-ExactlyOnce -Path $windowCode -Old 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage };' -New 'var pages = new[] { HomePage, FilesPage, ClipboardPage, FocusPage, NotesPage, SettingsPage, StudyPage, ScreenshotPage, QuickLauncherPage, NotificationsPage };' -Description 'Route Quick Launcher and Notification Center tabs'
+Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion", "Screenshot capture tools" }[index]' -New '"Independent Study Mode companion", "Screenshot capture tools", "Quick Launcher", "LxH Notification Center" }[index]' -Description 'New productivity page labels'
+
+Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking;' -New 'EyesEnabledCheck.IsChecked = _settings.EyesEnabled; EyeTrackingCheck.IsChecked = _settings.EyeTracking; ClipboardTrackingCheck.IsChecked = _settings.ClipboardTracking; BatteryAlertsCheck.IsChecked = _settings.BatteryAlertsEnabled;' -Description 'Load battery alert setting'
+Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true;' -New '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true; _settings.BatteryAlertsEnabled = BatteryAlertsCheck.IsChecked == true;' -Description 'Save battery alert setting'
+
+Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkText;' -New 'NetworkText.Text = _stats.NetworkText; UpdateDashboardExtras();' -Description 'Refresh alerts and daily score with system stats'
+Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize new dashboard features'
+Replace-ExactlyOnce -Path $windowCode -Old '        _storage.Save(_settings); SaveFileShelf();' -New '        PrepareDashboardExtrasForClose();' + [Environment]::NewLine + '        _storage.Save(_settings); SaveFileShelf();' -Description 'Flush notes before closing'
+
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void SaveNotes_Click\\(object sender, RoutedEventArgs e\\)\\s*\\{.*?\\n    \\}' -Replacement @'
+    private void SaveNotes_Click(object sender, RoutedEventArgs e) => SaveNotesNow();
+'@ -Description 'Route manual save through notes auto-save service'
+
+$statsService = Join-Path $project 'Services/SystemStatsService.cs'
+Replace-ExactlyOnce -Path $statsService -Old 'public string BatteryText { get; private set; } = "Battery: --";' -New ('public string BatteryText { get; private set; } = "Battery: --";' + [Environment]::NewLine + '    public int BatteryPercent { get; private set; } = -1;' + [Environment]::NewLine + '    public bool IsOnAcPower { get; private set; }') -Description 'Expose battery percentage and AC state'
+Replace-ExactlyOnce -Path $statsService -Old 'if (GetSystemPowerStatus(out var power)) BatteryText = power.BatteryFlag == 128 ? "No battery" : power.BatteryLifePercent == 255 ? "Battery: --" : $"Battery: {power.BatteryLifePercent}%";' -New 'if (GetSystemPowerStatus(out var power)) { IsOnAcPower = power.ACLineStatus == 1; BatteryPercent = power.BatteryFlag == 128 || power.BatteryLifePercent == 255 ? -1 : Math.Clamp((int)power.BatteryLifePercent, 0, 100); BatteryText = BatteryPercent < 0 ? "No battery" : $"Battery: {BatteryPercent}%{(IsOnAcPower ? " · AC" : "")}"; }' -Description 'Read battery percent and charging status'
 
 Write-Output 'LxH Notch maintained source overlay applied successfully.'
