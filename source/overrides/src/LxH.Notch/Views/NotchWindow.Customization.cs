@@ -55,15 +55,20 @@ public partial class NotchWindow
             // Resize around the existing centre so dragging the width slider
             // does not make the compact Notch drift left or right.
             var centerX = Left + (Width / 2);
-            Width = _settings.NotchWidth;
-            Height = _settings.NotchHeight;
-
             var virtualLeft = SystemParameters.VirtualScreenLeft;
-            var virtualWidth = Math.Max(Width, SystemParameters.VirtualScreenWidth);
+            var virtualTop = SystemParameters.VirtualScreenTop;
+            var virtualWidth = Math.Max(1, SystemParameters.VirtualScreenWidth);
+            var virtualHeight = Math.Max(1, SystemParameters.VirtualScreenHeight);
+
+            // Keep the user's preferred dimensions in settings, but never let
+            // the actual WPF surface exceed the current virtual desktop.
+            Width = Math.Min(_settings.NotchWidth, virtualWidth);
+            Height = Math.Min(_settings.NotchHeight, virtualHeight);
             Left = Math.Clamp(centerX - (Width / 2), virtualLeft, virtualLeft + virtualWidth - Width);
+            Top = Math.Clamp(Top, virtualTop, virtualTop + virtualHeight - Height);
 
             if (_settings.HasSavedNotchPosition)
-                _settings.NotchLeft = Left;
+                _settings.NotchLeft = Left + (Width - _settings.NotchWidth) / 2;
         }
         else if (_settings.HasSavedNotchPosition)
         {
