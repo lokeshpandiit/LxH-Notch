@@ -34,6 +34,7 @@ public partial class NotchWindow
         _notchTransitionTimer = null;
 
         _expanded = expand;
+        RefreshRuntimePollingCadence();
         CompactView.Visibility = Visibility.Visible;
         ExpandedView.Visibility = Visibility.Visible;
         CompactView.Opacity = startCompactOpacity;
@@ -117,6 +118,7 @@ public partial class NotchWindow
         var anchorX = Left + Width / 2d;
 
         _expanded = expand;
+        RefreshRuntimePollingCadence();
         Width = targetWidth;
         Height = targetHeight;
         Left = Math.Clamp(anchorX - targetWidth / 2d, virtualLeft, virtualLeft + virtualWidth - targetWidth);
