@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="CalendarIcs.Program.cs" />
+    <Compile Include="CalendarEventItemStub.cs" />
+    <Compile Include="../src/LxH.Notch/Services/CalendarIcsSyncService.cs" Link="CalendarIcsSyncService.cs" />
+  </ItemGroup>
+</Project>
