@@ -17,11 +17,22 @@ public sealed class AudioSpectrumService : IDisposable
     private WasapiLoopbackCapture? _capture;
     private int _writeIndex;
     private int _samplesSinceFft;
+    private int _samplesPerFft = FftSize / 2;
     private bool _disposed;
 
     public event Action<float[]>? LevelsUpdated;
     public event Action<string>? StatusChanged;
     public bool IsRunning => _capture is not null;
+
+    /// <summary>Reduces FFT frequency while retaining the same in-memory audio window.</summary>
+    public void SetLowResourceMode(bool enabled)
+    {
+        lock (_sync)
+        {
+            _samplesPerFft = enabled ? FftSize * 2 : FftSize / 2;
+            _samplesSinceFft = 0;
+        }
+    }
 
     public void Start()
     {
@@ -100,7 +111,7 @@ public sealed class AudioSpectrumService : IDisposable
                 _ring[_writeIndex] = Math.Clamp(mono, -1f, 1f);
                 _writeIndex = (_writeIndex + 1) % FftSize;
                 _samplesSinceFft++;
-                if (_samplesSinceFft >= FftSize / 2)
+                if (_samplesSinceFft >= _samplesPerFft)
                 {
                     _samplesSinceFft = 0;
                     levels = ComputeBands();
