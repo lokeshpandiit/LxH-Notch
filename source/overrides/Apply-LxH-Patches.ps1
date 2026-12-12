@@ -53,7 +53,7 @@ Replace-RegexExactlyOnce -Path $projectFile -Pattern '(?s)<ItemGroup>\s*<Content
 '@ -Description 'Embed the complete Study Engine bundle into the app executable'
 
 $settingsService = Join-Path $project 'Services/SettingsService.cs'
-Replace-ExactlyOnce -Path $settingsService -Old 'public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' -New ('public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' + [Environment]::NewLine + '    public string NotificationsPath => Path.Combine(DataDirectory, "notifications.json");') -Description 'Persistent local notifications path'
+Replace-ExactlyOnce -Path $settingsService -Old 'public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' -New ('public string NotesPath => Path.Combine(DataDirectory, "notes.txt");' + [Environment]::NewLine + '    public string NotificationsPath => Path.Combine(DataDirectory, "notifications.json");' + [Environment]::NewLine + '    public string CalendarPath => Path.Combine(DataDirectory, "calendar-events.json");') -Description 'Persistent local notifications and calendar paths'
 
 
 # Compile fix: C# does not permit a null-coalescing expression as a bare statement.
