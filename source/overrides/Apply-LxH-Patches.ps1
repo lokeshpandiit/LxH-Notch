@@ -400,9 +400,7 @@ Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Initia
     }
 '@ -Description 'Allow safe Notch bridge activation on an existing Study installation'
 
-Replace-ExactlyOnce -Path $windowCode -Old '            StudyStatusText.Text = "Study Mode is ready. Its original engine files and logic are kept separate from the Notch.";'
-    -New '            StudyStatusText.Text = _studyMode.UsesExistingInstallation ? "Notch bridge prepared. Existing Study process left untouched; it activates next time Study Mode is started normally." : "Study Mode is ready with its embedded offline runtime.";'
-    -Description 'Report existing bridge activation state correctly'
+Replace-ExactlyOnce -Path $windowCode -Old '            StudyStatusText.Text = "Study Mode is ready. Its original engine files and logic are kept separate from the Notch."; ' -New '            StudyStatusText.Text = _studyMode.UsesExistingInstallation ? "Notch bridge prepared. Existing Study process left untouched; it activates next time Study Mode is started normally." : "Study Mode is ready with its embedded offline runtime."; ' -Description 'Report existing bridge activation state correctly'
 Replace-ExactlyOnce -Path $windowCode -Old 'StudySetupButton.IsEnabled = !_studyMode.UsesExistingInstallation;' -New 'StudySetupButton.IsEnabled = true;' -Description 'Keep existing-install bridge action available after setup'
 
 # Keep the generated integrated-source artifact's documentation in sync with the repository.
