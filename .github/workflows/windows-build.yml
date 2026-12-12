@@ -74,8 +74,9 @@ jobs:
           if ($ui.Window.GetAttribute('Width') -ne '220' -or $ui.Window.GetAttribute('Height') -ne '38') {
             throw 'The compact Notch default dimensions must remain 220 x 38.'
           }
-          $dragHeaders = @($ui.SelectNodes("//*[local-name()='DockPanel']") | Where-Object { $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
-          if ($dragHeaders.Count -ne 1) { throw 'The expanded Notch header must expose exactly one drag handler.' }
+          $dragHeaders = @($ui.SelectNodes("//*[local-name()='StackPanel']") | Where-Object { $_.GetAttribute('DockPanel.Dock') -eq 'Left' -and $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
+          $dockPanelDragHandlers = @($ui.SelectNodes("//*[local-name()='DockPanel']") | Where-Object { $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
+          if ($dragHeaders.Count -ne 1 -or $dockPanelDragHandlers.Count -ne 0) { throw 'Only the expanded Notch title area should be draggable; close-button clicks must not be intercepted.' }
           Write-Output 'Compact Notch XML, all 15 tabs, default dimensions and drag header validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
