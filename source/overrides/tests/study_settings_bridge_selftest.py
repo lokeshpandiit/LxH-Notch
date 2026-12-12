@@ -168,6 +168,12 @@ class StudySettingsBridgeTests(unittest.TestCase):
         self.assertLessEqual(self.ns["parent_break_left"], 3600)
         self.assertIn("break", self.ns["blocker"].calls)
 
+    def test_snapshot_contains_full_allowlisted_settings_and_redacts_sensitive_fields(self):
+        snapshot = self.snapshot()
+        self.assertEqual(set(snapshot["editable_keys"]), set(module.EDITABLE_SETTINGS))
+        self.assertEqual(set(snapshot["values"]), set(module.EDITABLE_SETTINGS))
+        self.assertFalse({"password", "exit_password", "tasks", "timer_state"} & set(snapshot["values"]))
+
     def test_completed_or_exit_today_session_is_never_restarted(self):
         self.ns["exited_today"] = lambda: True
         with self.assertRaises(RuntimeError):
