@@ -1,5 +1,6 @@
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Media3D;
 
@@ -59,7 +60,7 @@ public partial class NotchWindow
             if (current.HasValue)
             {
                 var hex = current.Value.ToString();
-                if (hex is "#FFA8BFFF" or "#FFA8BFFF".ToLowerInvariant())
+                if (string.Equals(hex, "#FFA8BFFF", StringComparison.OrdinalIgnoreCase))
                     text.Foreground = accent;
                 else if (IsSecondaryText(hex))
                     text.Foreground = secondary;
