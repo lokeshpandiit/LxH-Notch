@@ -282,6 +282,11 @@ jobs:
         run: |
           dotnet run --project "$env:GITHUB_WORKSPACE/source/overrides/tests/CalendarIcs.SelfTest.csproj" --configuration Release
 
+      - name: Test screen-time analytics and system metrics
+        shell: pwsh
+        run: |
+          dotnet run --project "$env:GITHUB_WORKSPACE/source/overrides/tests/ScreenTimeAnalytics.SelfTest.csproj" --configuration Release
+
       - name: Remove Python validation bytecode from release tree
         shell: pwsh
         run: |
