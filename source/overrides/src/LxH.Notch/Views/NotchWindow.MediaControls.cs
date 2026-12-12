@@ -25,7 +25,7 @@ public partial class NotchWindow
         _audioSpectrum.StatusChanged += message => Dispatcher.BeginInvoke(new Action(() => MediaVisualizerStatusText.Text = message));
         VisualizerBarsPanel.Children.Clear();
         for (var i = 0; i < 16; i++)
-            VisualizerBarsPanel.Children.Add(new Rectangle { Width = 6, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = new SolidColorBrush(Color.FromRgb(150, 178, 255)), VerticalAlignment = VerticalAlignment.Bottom, RadiusX = 2, RadiusY = 2 });
+            VisualizerBarsPanel.Children.Add(new Rectangle { Width = 6, Height = 4, Margin = new Thickness(2, 0, 2, 0), Fill = new SolidColorBrush(Color.FromRgb(150, 178, 255)), VerticalAlignment = VerticalAlignment.Bottom });
         _mediaRefreshTimer.Tick += async (_, _) => await RefreshMediaSessionAsync();
         _mediaRefreshTimer.Start();
         Closed += (_, _) => { _mediaRefreshTimer.Stop(); _audioSpectrum?.Dispose(); };
