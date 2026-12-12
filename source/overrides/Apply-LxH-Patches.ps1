@@ -543,7 +543,7 @@ Replace-ExactlyOnce -Path $xamlPath -Old '<StackPanel DockPanel.Dock="Left">' -N
 
 
 $themeRow = '<StackPanel Orientation="Horizontal" Margin="0,0,0,8"><TextBlock Text="Theme" Foreground="#D7D9E1" Width="105" VerticalAlignment="Center"/><ComboBox x:Name="ThemeCombo" Width="180" SelectionChanged="Settings_Changed"><ComboBoxItem Content="Pure Black"/><ComboBoxItem Content="Ember Dark"/><ComboBoxItem Content="Ocean Blue"/><ComboBoxItem Content="Silver Light"/></ComboBox></StackPanel>'
-$notchControls = $themeRow + @'
+$notchControls = '<TextBlock Text="APPEARANCE &amp; PERSONALIZATION" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,0,0,7"/>' + $themeRow + @'
               <TextBlock Text="NOTCH SIZE & POSITION" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,10,0,7"/>
               <TextBlock Text="Compact width" Foreground="#D7D9E1"/>
               <Slider x:Name="NotchWidthSlider" Minimum="150" Maximum="420" Value="220" ValueChanged="NotchCustomization_Changed"/>
