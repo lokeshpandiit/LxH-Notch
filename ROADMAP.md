@@ -33,7 +33,10 @@
 - [x] Smart battery alerts
 - [x] Stopwatch, countdown and 25/5 Pomodoro
 - [x] Local Calendar events and five-minute reminders
-- [x] Current weather by city (internet required), with cancellable requests and successful-location persistence
+- [x] iCalendar (.ics) import/export and user-triggered read-only HTTP(S) feed refresh, isolated from local manual events
+- [x] Current weather by city with a seven-day forecast (internet required), cancellable requests and successful-location persistence
+- [x] Screen-time analytics for 1/7/30 days, app/day usage charts and CSV export
+- [x] Disk usage by ready drive and live per-second network throughput
 - [ ] Target-PC manual verification: screen-time consent and clear, battery thresholds, timer completion notifications, calendar reminders, weather offline/close behaviour, and CPU/RAM/battery/network refresh
 
 ## Part 4 — Media & Voice
@@ -129,6 +132,18 @@
 - [x] Verify Notch settings, Quick Notes and existing Study Mode state survive installer upgrade and app uninstall
 - [ ] Target-PC in-place upgrade check against the user's actual existing installation and settings
 
+## Part 12 — Remaining Integrations & Accessibility
+
+- [x] Add iCalendar file import/export and manual read-only feed refresh without replacing locally created events
+- [x] Add seven-day forecast, daily temperatures and precipitation probability
+- [x] Add detailed screen-time application/day summaries and CSV export
+- [x] Add disk usage and live network throughput metrics
+- [x] Add reduced-motion preference while preserving the animated default
+- [ ] Add provider-native Google/Outlook calendar OAuth and bidirectional sync
+- [ ] Expand RRULE recurring calendar events into individual occurrences
+- [ ] Complete Settings/Control Center information architecture and audit every Study option without changing original Study config keys
+- [ ] Complete low-resource, accessibility, DPI and multi-monitor performance acceptance on target Windows hardware
+
 ## Release gate
 
-Part 1's implementation is complete in the working branch. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
+Parts 1–12 have substantial implementation in the working branch. Calendar feed sync is manual/read-only iCalendar, recurrence instances are not expanded, and provider-native two-way account sync is not yet implemented. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
