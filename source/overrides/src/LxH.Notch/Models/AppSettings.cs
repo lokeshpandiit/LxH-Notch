@@ -43,4 +43,5 @@ public sealed class AppSettings
     public string WeatherLocation { get; set; } = string.Empty;
     public bool MediaVisualizerEnabled { get; set; }
     public bool ReduceMotion { get; set; }
+    public string PerformanceMode { get; set; } = "Balanced";
 }
