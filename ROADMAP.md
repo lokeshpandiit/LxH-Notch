@@ -56,7 +56,7 @@
 
 - [x] Guard explicit Notch window creation so startup exceptions are logged instead of silently terminating during window construction
 - [x] Add dispatcher, process-level and unobserved-task diagnostics at `%LocalAppData%\\LxH Notch\\Logs\\startup.log`
-- [x] Prevent Browser Auto-Hide from immediately hiding the Notch when the app is first launched while a browser is already in the foreground
+- [x] Defer Browser Auto-Hide during first launch while a browser, Windows shell, Start Menu or installer is handing off foreground focus
 - [ ] Verify first launch from Start Menu and desktop while Brave/Chrome/Edge are open
 - [ ] Verify browser auto-hide arms only after leaving the initial browser session and still restores the Notch correctly
 - [ ] Verify notification-area Show/Hide/Exit behaviour after first launch and after restart
