@@ -6,15 +6,20 @@ using LxH.Notch.Models;
 
 namespace LxH.Notch.Services;
 
+/// <summary>
+/// Local-only clipboard history. Capture is opt-in in Settings and must be called
+/// from the WPF UI/STA dispatcher because Windows clipboard access is STA-bound.
+/// </summary>
 public sealed class ClipboardHistoryService
 {
     private readonly SettingsService _storage;
     private uint _lastClipboardSequence;
+
     public List<ClipboardEntry> Entries { get; private set; }
     public string? LastError { get; private set; }
     public event EventHandler? Changed;
 
-    [DllImport("user32.dll")]
+    [DllImport("user32.dll", SetLastError = true)]
     private static extern uint GetClipboardSequenceNumber();
 
     public ClipboardHistoryService(SettingsService storage)
@@ -39,47 +44,44 @@ public sealed class ClipboardHistoryService
             }
 
             var changed = false;
-            if (data.GetDataPresent(DataFormats.UnicodeText, true) || data.GetDataPresent(DataFormats.Text, true))
-            {
-                var raw = data.GetData(DataFormats.UnicodeText, true) as string
-                    ?? data.GetData(DataFormats.Text, true) as string;
-                var text = raw?.TrimEnd('\0');
-                if (!string.IsNullOrWhiteSpace(text) && Entries.FirstOrDefault()?.Text != text)
-                {
-                    var preview = text.Replace("\r", " ").Replace("\n", " ").Trim();
-                    Entries.Insert(0, new ClipboardEntry
-                    {
-                        Kind = Uri.IsWellFormedUriString(text, UriKind.Absolute) ? "Link" : "Text",
-                        Text = text,
-                        Preview = preview.Length > 90 ? preview[..90] + "…" : preview
-                    });
-                    changed = true;
-                }
-            }
-            else if (data.GetDataPresent(DataFormats.Bitmap, true))
-            {
-                var image = Clipboard.GetImage();
-                if (image is not null)
-                {
-                    var directory = Path.Combine(_storage.DataDirectory, "ClipboardImages");
-                    Directory.CreateDirectory(directory);
-                    var path = Path.Combine(directory, $"clip-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.png");
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(image));
-                    using (var stream = File.Create(path)) encoder.Save(stream);
 
-                    Entries.Insert(0, new ClipboardEntry
-                    {
-                        Kind = "Image",
-                        Preview = $"Image copied · {image.PixelWidth} × {image.PixelHeight}",
-                        LocalImagePath = path
-                    });
-                    changed = true;
-                }
+            // Some applications publish both text and an image (or a URL and a
+            // thumbnail). Check formats independently instead of using else-if,
+            // otherwise the image is silently skipped whenever text is present.
+            if (TryReadText(data, out var text) && !string.IsNullOrWhiteSpace(text)
+                && !string.Equals(Entries.FirstOrDefault()?.Text, text, StringComparison.Ordinal))
+            {
+                var preview = text.Replace("\r", " ").Replace("\n", " ").Trim();
+                Entries.Insert(0, new ClipboardEntry
+                {
+                    Kind = Uri.IsWellFormedUriString(text, UriKind.Absolute) ? "Link" : "Text",
+                    Text = text,
+                    Preview = preview.Length > 90 ? preview[..90] + "…" : preview
+                });
+                changed = true;
             }
 
-            // Record the sequence even when the clipboard contains an unsupported format.
-            // This prevents repeatedly trying the same unchanged payload every timer tick.
+            if (TryReadImage(data, out var image) && image is not null)
+            {
+                var directory = Path.Combine(_storage.DataDirectory, "ClipboardImages");
+                Directory.CreateDirectory(directory);
+                var path = Path.Combine(directory, $"clip-{DateTime.Now:yyyyMMdd-HHmmss-fff}-{Guid.NewGuid():N}.png");
+                var encoder = new PngBitmapEncoder();
+                encoder.Frames.Add(BitmapFrame.Create(image));
+                using (var stream = File.Create(path)) encoder.Save(stream);
+
+                Entries.Insert(0, new ClipboardEntry
+                {
+                    Kind = "Image",
+                    Preview = $"Image copied · {image.PixelWidth} × {image.PixelHeight}",
+                    LocalImagePath = path
+                });
+                changed = true;
+            }
+
+            // Unsupported clipboard formats are ignored once per sequence. If
+            // Windows reports the clipboard as busy, leave the sequence unchanged
+            // so the next dispatcher tick can retry.
             _lastClipboardSequence = sequence;
             LastError = null;
             if (changed)
@@ -90,7 +92,12 @@ public sealed class ClipboardHistoryService
         }
         catch (COMException ex)
         {
-            LastError = "Clipboard is temporarily busy. It will be retried.";
+            LastError = "Clipboard is temporarily busy. Retrying automatically.";
+            LogDiagnostic("Clipboard read", ex);
+        }
+        catch (InvalidOperationException ex)
+        {
+            LastError = "Clipboard is temporarily unavailable. Retrying automatically.";
             LogDiagnostic("Clipboard read", ex);
         }
         catch (Exception ex)
@@ -98,6 +105,45 @@ public sealed class ClipboardHistoryService
             LastError = ex.Message;
             LogDiagnostic("Clipboard capture", ex);
         }
+    }
+
+    private static bool TryReadText(IDataObject data, out string text)
+    {
+        text = string.Empty;
+        try
+        {
+            if (!data.GetDataPresent(DataFormats.UnicodeText, true)
+                && !data.GetDataPresent(DataFormats.Text, true))
+                return false;
+
+            var raw = data.GetData(DataFormats.UnicodeText, true) as string
+                ?? data.GetData(DataFormats.Text, true) as string;
+            text = raw?.TrimEnd('\0') ?? string.Empty;
+            return !string.IsNullOrWhiteSpace(text);
+        }
+        catch (COMException) { throw; }
+        catch { return false; }
+    }
+
+    private static bool TryReadImage(IDataObject data, out BitmapSource? image)
+    {
+        image = null;
+        try
+        {
+            if (!data.GetDataPresent(DataFormats.Bitmap, true)) return false;
+
+            image = data.GetData(DataFormats.Bitmap, true) as BitmapSource;
+            image ??= Clipboard.GetImage();
+            if (image is null) return false;
+
+            // Detach the bitmap from the clipboard's delayed-rendered stream.
+            var copy = new WriteableBitmap(image);
+            copy.Freeze();
+            image = copy;
+            return true;
+        }
+        catch (COMException) { throw; }
+        catch { return false; }
     }
 
     public void Copy(ClipboardEntry? entry)
@@ -174,6 +220,7 @@ public sealed class ClipboardHistoryService
     {
         try
         {
+            Directory.CreateDirectory(_storage.DataDirectory);
             var log = Path.Combine(_storage.DataDirectory, "diagnostics.log");
             File.AppendAllText(log, $"[{DateTime.Now:yyyy-MM-dd HH:mm:ss}] {operation}: {exception}\r\n");
         }
