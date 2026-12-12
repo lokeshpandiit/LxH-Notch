@@ -1,7 +1,15 @@
+using System.Globalization;
 using System.Net.Http;
 using System.Text.Json;
 
 namespace LxH.Notch.Services;
+
+public sealed record WeatherForecastDay(
+    DateOnly Date,
+    double HighC,
+    double LowC,
+    int? PrecipitationProbability,
+    string Condition);
 
 public sealed record CurrentWeather(
     string Location,
@@ -10,9 +18,12 @@ public sealed record CurrentWeather(
     int HumidityPercent,
     double WindSpeedKmh,
     string Condition,
-    DateTimeOffset UpdatedAt);
+    DateTimeOffset UpdatedAt)
+{
+    public IReadOnlyList<WeatherForecastDay> Forecast { get; init; } = Array.Empty<WeatherForecastDay>();
+}
 
-/// <summary>Key-free current weather using Open-Meteo geocoding and forecast APIs.</summary>
+/// <summary>Key-free current conditions and seven-day forecast using Open-Meteo.</summary>
 public sealed class OpenMeteoWeatherService
 {
     private static readonly HttpClient Client = CreateClient();
@@ -45,11 +56,36 @@ public sealed class OpenMeteoWeatherService
         var country = place.TryGetProperty("country", out var countryValue) ? countryValue.GetString() : null;
         var label = string.Join(", ", new[] { name, admin, country }.Where(x => !string.IsNullOrWhiteSpace(x)).Distinct());
 
-        var url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-            + $"&longitude={longitude.ToString(System.Globalization.CultureInfo.InvariantCulture)}"
-            + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=auto";
+        var invariant = CultureInfo.InvariantCulture;
+        var url = $"https://api.open-meteo.com/v1/forecast?latitude={latitude.ToString(invariant)}"
+            + $"&longitude={longitude.ToString(invariant)}"
+            + "&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m"
+            + "&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"
+            + "&forecast_days=7&timezone=auto";
         using var forecast = JsonDocument.Parse(await Client.GetStringAsync(url, cancellationToken));
         var current = forecast.RootElement.GetProperty("current");
+        var daily = forecast.RootElement.GetProperty("daily");
+        var dates = daily.GetProperty("time");
+        var highs = daily.GetProperty("temperature_2m_max");
+        var lows = daily.GetProperty("temperature_2m_min");
+        var codes = daily.GetProperty("weather_code");
+        var rain = daily.GetProperty("precipitation_probability_max");
+        var days = new List<WeatherForecastDay>(dates.GetArrayLength());
+
+        for (var i = 0; i < dates.GetArrayLength(); i++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (!DateOnly.TryParseExact(dates[i].GetString(), "yyyy-MM-dd", invariant, DateTimeStyles.None, out var day))
+                continue;
+            var chance = rain[i].ValueKind == JsonValueKind.Number ? rain[i].GetInt32() : (int?)null;
+            days.Add(new WeatherForecastDay(
+                day,
+                highs[i].GetDouble(),
+                lows[i].GetDouble(),
+                chance is null ? null : Math.Clamp(chance.Value, 0, 100),
+                DescribeCode(codes[i].GetInt32())));
+        }
+
         return new CurrentWeather(
             label,
             current.GetProperty("temperature_2m").GetDouble(),
@@ -58,7 +94,10 @@ public sealed class OpenMeteoWeatherService
             current.GetProperty("wind_speed_10m").GetDouble(),
             DescribeCode(current.GetProperty("weather_code").GetInt32()),
             current.TryGetProperty("time", out var time) && DateTimeOffset.TryParse(time.GetString(), out var parsed)
-                ? parsed : DateTimeOffset.Now);
+                ? parsed : DateTimeOffset.Now)
+        {
+            Forecast = days
+        };
     }
 
     private static string DescribeCode(int code) => code switch
