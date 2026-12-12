@@ -1,44 +1,63 @@
 # LxH Notch roadmap
 
-## Notch core
-- [x] Borderless topmost WPF notch
-- [x] Hover expansion, click toggle and draggable positioning
-- [x] Theme-aware Living Eyes and customization
+## Notch core and controls
+- [x] Borderless topmost compact WPF notch
+- [x] Hover expansion, click toggle, drag positioning and browser-aware hide behaviour
+- [x] Resize width/height, save/reset position, show/hide clock and persist preferences
+- [x] Living Eyes customization and blink animation
+- [x] Dark and Light palette integration
 - [x] Home, Files, Clipboard, Focus, Notes, Settings and Study navigation
-- [x] Local Notes and File Shelf
-- [x] Opt-in clipboard text/image history
-- [x] Basic CPU/RAM/Battery/Network cards
-- [x] Correct Study page sibling layout (not nested under Settings)
-- [x] Native Windows notification-area icon: show, hide, start Focus, exit
-- [x] Opt-in local foreground-process screen-time capture (process names + seconds, 30-day retention)
-- [x] Auto-hide the floating Notch over supported browser windows to keep tab controls clickable
+- [x] Compact navigation wraps at narrow expanded-window widths
+- [ ] Target-PC checks for multi-monitor, DPI, browser overlap and hover animation
+
+## Productivity modules
+- [x] File Shelf and local Quick Notes with autosave/pinning
+- [x] Clipboard text/link/image history, explicit capture toggle, local thumbnails and clear action
+- [x] Full-screen and region screenshot capture, preview, copy and PNG save
+- [x] Quick Launcher for Start Menu/Desktop shortcuts, paths and URLs
+- [x] Local Notification Center
+- [x] Daily Productivity Score from original Study records and task completion
+- [x] Optional local process screen-time tracking (30-day retention)
+- [x] Smart battery alerts
+- [x] Stopwatch and countdown timer
+- [x] Pomodoro 25-minute focus / 5-minute break cycle
+- [x] Local Calendar events and five-minute reminder notifications
+- [x] City-based current weather via Open-Meteo (internet required)
+- [x] Windows media-session metadata, album art and playback controls
+- [x] Optional in-memory system-output spectrum visualizer (off by default)
+- [ ] Target-PC manual verification for clipboard, screenshot, media provider compatibility, microphone/speech recognizer and visualizer device behaviour
+
+## Offline voice commands
+- [x] Push-to-listen command grammar using Windows' installed offline speech recognition engine
+- [x] Route commands to Study controls and Notch modules
+- [ ] Confirm installed offline speech recognition language availability on the target PC; no cloud speech fallback is used
 
 ## Study integration
-- [x] Separate Study tab and companion-process launcher
-- [x] Keep the original Python engine out of the WPF rewrite
-- [x] Prefer existing C:\LxH_One_SlatePro installation without overwriting user state
-- [x] Dedicated Python virtual environment for a fresh bundled install
-- [x] Optional current-user startup entry scoped only to Study
-- [x] Fix the C# Study watchdog launch compile error
-- [ ] Windows end-to-end tests for UAC, hosts-file blocking/restoration, watchdog recovery, F8-F11 and Ctrl+Shift shortcuts, Parent Break, tasks and password exit
+- [x] Preserve the original Python engine separately from the WPF rewrite
+- [x] Prefer existing `C:\\LxH_One_SlatePro` installation without overwriting user state
+- [x] Bundle Study Engine scripts, offline Python runtime and packages inside the app as an embedded resource
+- [x] Extract the embedded Study bundle locally without first-run Python or pip downloads
+- [x] Local control bridge and status polling in the Notch
+- [ ] Target-PC end-to-end tests for UAC, hosts-file blocking/restoration, watchdog recovery, F8-F11 and Ctrl+Shift shortcuts, Parent Break, task actions and password-protected Reset/Exit
+- [ ] Confirm live settings synchronisation for each configurable Study option without restarting the app
+- [ ] Remove the Study tray icon only after all Notch controls and recovery paths pass manual tests
 
 ## Packaging and delivery
-- [x] Upgrade WPF project to .NET 10 LTS
-- [x] Self-contained single-file Windows x64 app (no separately installed .NET runtime)
-- [x] Single-executable per-user installer with Start menu shortcut, optional desktop shortcut and uninstaller
-- [x] CI smoke-test the install and uninstall paths
-- [ ] Manual Windows 11 in-place upgrade and user-data preservation test
+- [x] .NET 10 self-contained single-file Windows x64 publish
+- [x] Embed offline Python runtime and Study Engine in the EXE
+- [x] Per-user Inno Setup installer with shortcuts and uninstaller
+- [x] CI smoke-test per-user install/uninstall
+- [ ] Target-PC clean-install and in-place upgrade test, including data/settings preservation
+- [ ] Verify all optional features on Windows 11 hardware before promoting the draft PR to stable
 
-## Remaining Notch integrations
-- [ ] Windows Media Session controls, album artwork and visualizer
-- [ ] Calendar events, reminders and provider sync
-- [ ] Weather provider and user location settings
-- [ ] Detailed screen-time history, per-app charts and export
+## Remaining integrations / polish
+- [ ] Calendar provider sync (current Calendar is local-only)
+- [ ] Weather forecast and optional weather location auto-detect
+- [ ] Detailed screen-time dashboard, per-app charts and export
 - [ ] Disk usage and detailed network throughput
-- [ ] QR phone transfer and file converters
-- [ ] Full startup/settings UI
-- [ ] Accessibility, performance, multi-monitor and DPI testing
+- [ ] Accessibility and performance review, including low-resource and multi-monitor systems
+- [ ] Full Settings/Control Center organization and advanced UI polish
 
 ## Validation notes
 
-Windows CI verifies the pinned source archive, applies the maintained overlay, checks the original bundled Python scripts, builds on .NET 10, publishes the self-contained x64 app, compiles the installer, and installs/uninstalls it silently in a smoke test. Actual Study Mode blocking, tray UX, UAC prompts, Windows shortcuts and recovery behavior must still be tested on a Windows 11 PC.
+CI is used to verify archive integrity, source overlay application, Python syntax, .NET compilation, self-contained publishing, installer compilation and silent install/uninstall. These checks are not proof of interactive Windows behaviour. Study blocking and recovery, screenshot selection, clipboard capture, audio devices, offline voice recognition, timer controls, visual layout and tray removal require manual validation on a Windows 11 PC.
