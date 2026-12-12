@@ -4,8 +4,10 @@
     <TargetFramework>net10.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Program.cs" />
     <Compile Include="../src/LxH.Notch/Services/AtomicFileStorage.cs" Link="AtomicFileStorage.cs" />
     <Compile Include="../src/LxH.Notch/Models/AppSettings.cs" Link="AppSettings.cs" />
   </ItemGroup>
