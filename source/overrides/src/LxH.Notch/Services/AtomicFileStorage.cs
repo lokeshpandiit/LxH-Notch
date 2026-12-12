@@ -121,7 +121,16 @@ public static class AtomicFileStorage
     public static void DeleteBackup(string path)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(path);
-        lock (Gate) TryDelete(Path.GetFullPath(path) + ".bak");
+        var fullPath = Path.GetFullPath(path);
+        lock (Gate)
+        {
+            TryDelete(fullPath + ".bak");
+            var directory = Path.GetDirectoryName(fullPath);
+            var fileName = Path.GetFileName(fullPath);
+            if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) return;
+            foreach (var damaged in Directory.EnumerateFiles(directory, fileName + ".corrupt-*"))
+                TryDelete(damaged);
+        }
     }
 
     public static void DeleteFileAndBackup(string path)
@@ -136,6 +145,8 @@ public static class AtomicFileStorage
             var fileName = Path.GetFileName(fullPath);
             if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory)) return;
 
+            foreach (var damaged in Directory.EnumerateFiles(directory, fileName + ".corrupt-*"))
+                TryDelete(damaged);
             foreach (var temp in Directory.EnumerateFiles(directory, "." + fileName + ".*.tmp"))
                 TryDelete(temp);
         }

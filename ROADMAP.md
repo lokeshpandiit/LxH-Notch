@@ -102,7 +102,7 @@
 - [x] Keep the previous valid version as a .bak file for settings, file shelf, clipboard lists, calendar data, notifications, screen-time data and Quick Notes
 - [x] Recover corrupt JSON from the last valid backup and preserve the damaged copy for diagnostics
 - [x] Restore recovered backups without overwriting the known-good backup
-- [x] Clear screen-time history and notification history without leaving recoverable stale backup copies
+- [x] Clear clipboard, screen-time and notification history without leaving recoverable backup or quarantined copies
 - [x] Apply the additive Study bridge patch through an atomic replacement while preserving the original Study script backup
 - [x] Add a dependency-free .NET self-test for atomic writes, backup recovery, quarantine, restore and clear behaviour
 - [ ] Target-PC verification: simulate an interrupted save, verify .bak recovery, check the corrupt-file copy, and confirm Clear removes private history and its backup

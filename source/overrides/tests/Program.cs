@@ -17,6 +17,10 @@ try
     Assert(repaired?.Value == 1, "A recovered settings file must be atomically restored.");
     Assert(Directory.GetFiles(root, "settings.json.corrupt-*").Length == 1, "The damaged settings file must be retained for diagnostics.");
 
+    AtomicFileStorage.DeleteBackup(settingsPath);
+    Assert(!File.Exists(settingsPath + ".bak"), "Explicit clear must delete the recoverable backup.");
+    Assert(Directory.GetFiles(root, "settings.json.corrupt-*").Length == 0, "Explicit clear must also delete quarantined private data.");
+
     var listPath = Path.Combine(root, "calendar-events.json");
     AtomicFileStorage.WriteJson(listPath, new List<Probe> { new() { Value = 10 } });
     AtomicFileStorage.WriteJson(listPath, new List<Probe> { new() { Value = 20 } });

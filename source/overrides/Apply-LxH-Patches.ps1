@@ -317,6 +317,20 @@ foreach ($line in $lines) {
 
 Replace-ExactlyOnce -Path $windowCode -Old 'private void LoadNotes() { try { if (File.Exists(_storage.NotesPath)) NotesBox.Text = File.ReadAllText(_storage.NotesPath); } catch { } }' -New 'private void LoadNotes() { NotesBox.Text = AtomicFileStorage.ReadTextWithBackup(_storage.NotesPath) ?? string.Empty; }' -Description 'Recover Quick Notes from the last valid local text backup'
 
+
+$clipboardService = Join-Path $project 'Services/ClipboardHistoryService.cs'
+Replace-ExactlyOnce -Path $clipboardService -Old @'
+        Entries.Clear();
+        _pendingPersist = true;
+        Persist();
+        _lastClipboardSequence = GetClipboardSequenceNumber();
+'@ -New @'
+        Entries.Clear();
+        _pendingPersist = true;
+        if (Persist()) AtomicFileStorage.DeleteBackup(_storage.ClipboardPath);
+        _lastClipboardSequence = GetClipboardSequenceNumber();
+'@ -Description 'Make explicit clipboard clear remove recoverable copies only after the empty history is saved'
+
 # Dashboard summary now reflects opt-in local screen-time data instead of a placeholder.
 $xamlPath = Join-Path $project 'Views/NotchWindow.xaml'
 Replace-ExactlyOnce -Path $xamlPath -Old 'Title="LxH Notch" Width="420" Height="58" WindowStyle="None"' -New 'Title="LxH Notch" Width="420" Height="58" WindowStyle="None" ShowActivated="False"' -Description 'Do not steal focus when browser auto-hide restores the Notch'
