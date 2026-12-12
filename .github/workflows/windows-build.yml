@@ -220,7 +220,7 @@ jobs:
             if (-not $studyBridge.Contains($required)) { throw "Study bridge ownership or response validation is missing: $required" }
           }
           $pythonBridge = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/StudyEngine/study_control_bridge.py') -Raw
-          foreach ($required in @('ready_event.wait(timeout=2.0)','self.ready_event.set()','os.replace(temporary_path, metadata_path)','self._cleanup_lock','self._cleaned','current.get("token"','length > 4096','threading.Thread(')) {
+          foreach ($required in @('ready_event.wait(timeout=2.0)','self.ready_event.set()','os.replace(temporary_path, metadata_path)','self._cleanup_lock','self._cleaned','current.get("token"','MAX_COMMAND_BYTES = 4096','length > maximum','self.rfile.read(length)','threading.Thread(')) {
             if (-not $pythonBridge.Contains($required)) { throw "Study bridge lifecycle or per-instance cleanup safeguard is missing: $required" }
           }
           $studyControls = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudyControls.cs') -Raw
