@@ -225,6 +225,10 @@ try:
         'settings': open_settings,
         'reset_today': reset_today,
         'exit_today': tray_exit,
+        'skip_starting_break': skip_starting_break,
+        'start_parent_break': start_parent_break,
+        'end_parent_break': stop_parent_break_hotkey,
+        'pause_resume': toggle_manual_pause,
     }, _startup_log, _lxh_notch_status_snapshot)
 except Exception as _lxh_bridge_error:
     _startup_log('NOTCH CONTROL BRIDGE ERROR: ' + repr(_lxh_bridge_error))
@@ -364,6 +368,10 @@ $studyControlsBlock = @'
                     <WrapPanel>
                       <Button Content="Start Study" Tag="start_study" Click="StudyControl_Click" Margin="2"/>
                       <Button Content="Quick Study" Tag="quick_study" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Skip Starting Break" Tag="skip_starting_break" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Start Parent Break" Tag="start_parent_break" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="End Parent Break" Tag="end_parent_break" Click="StudyControl_Click" Margin="2"/>
+                      <Button Content="Pause / Resume" Tag="pause_resume" Click="StudyControl_Click" Margin="2"/>
                       <Button Content="Show Timer" Tag="show_timer" Click="StudyControl_Click" Margin="2"/>
                       <Button Content="Hide Timer" Tag="hide_timer" Click="StudyControl_Click" Margin="2"/>
                       <Button Content="Today's Tasks" Tag="today_tasks" Click="StudyControl_Click" Margin="2"/>
