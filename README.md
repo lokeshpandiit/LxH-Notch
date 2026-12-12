@@ -1,55 +1,58 @@
 # LxH Notch — Windows 11
 
-LxH Notch is an original C# / WPF desktop productivity hub. Its compact top-centred OLED-dark pill expands on hover and opens the Notch modules.
+LxH Notch is an original C# / WPF productivity hub for Windows 11. A compact, OLED-dark pill sits at the top of the desktop and opens a modular workspace on hover or click.
 
-## Current implementation
+## Part 1 — Core Notch UI
 
-- Floating, topmost notch with hover expansion, click-to-toggle and draggable positioning.
-- Theme-aware Living Eyes with blink animation, pointer tracking and customization.
-- Home, Files, Clipboard, Focus, Notes, Settings and independent Study tabs.
-- Local Notes and drag-and-drop File Shelf.
-- Clipboard text/image history, off by default and stored locally.
-- Basic CPU, RAM, battery and network status.
-- Optional local foreground-app screen-time tracking. It stores process names and seconds only, skips the Notch and common Windows shell/lock processes, keeps 30 days and can be cleared from Settings.
-- Native Windows notification-area icon: show/hide, start Focus and exit commands.
-- Browser-aware overlay: the Notch automatically hides while Brave, Chrome, Edge, Opera or Firefox is the foreground app, then returns without stealing focus; this can be disabled in Settings.
+The core shell includes:
 
-The Study tab launches the original Python engine as a separate companion process. Its timer, blocker, watchdog, Parent Break, shortcuts, tasks, password-protected exit and daily records remain owned by the Python Study engine.
+- Compact top-centred pill with Living Eyes and clock.
+- Smooth, reversible expand/collapse animation with the compact pill's centre kept anchored.
+- Click-to-toggle, hover-to-expand, and delayed collapse after pointer exit.
+- Drag positioning, saved default position, reset-to-top-centre, and persisted size.
+- Compact width control (150–420 px) and height control (36–70 px).
+- Dark appearance choices (Pure Black, Ember Dark and Ocean Blue) plus Silver Light for the expanded workspace; the compact pill remains dark.
+- Per-Monitor-V2 DPI awareness in the application manifest, saved-position clamping to the virtual desktop, and a display-change handler that recovers the window when monitor layouts change.
+- Local settings stored outside the installation directory in the current user's LocalAppData folder.
+
+**Implementation status:** Part 1 code is implemented. Final interactive acceptance still requires testing on the target Windows 11 laptop with the actual display scale and monitor arrangement.
+
+## Current modules
+
+- Home dashboard with CPU, RAM, battery, network, daily productivity score and pinned notes.
+- Local drag-and-drop File Shelf and Quick Notes with autosave/pinning.
+- Clipboard text, link and image history, local image previews, explicit capture enable/pause and clear action. Capture is off by default.
+- Full virtual-desktop and selected-region screenshot capture, preview, copy and PNG save.
+- Quick Launcher for Start Menu/Desktop shortcuts, paths and URLs.
+- Local Notification Center, stopwatch, countdown and 25/5 Pomodoro.
+- Local Calendar events and five-minute reminder notifications.
+- Current weather by city via Open-Meteo (internet required).
+- Windows media-session metadata, available artwork and playback controls for supported media sessions.
+- Optional in-memory audio spectrum visualizer (off by default; audio is not saved).
+- Optional local foreground-app screen-time tracking (process names and usage seconds only; 30-day retention).
+- Smart battery alerts, native notification-area menu and browser-aware auto-hide.
+
+## Study Mode compatibility
+
+The Study tab launches the original Python Study Mode engine as a separate companion. The original timer, blocker, watchdog, Parent Break, shortcuts, tasks, password workflows and daily records remain owned by that engine. The maintained Notch integration adds a local control bridge and status polling.
+
+The launcher prefers an existing `C:\\LxH_One_SlatePro` installation and does not overwrite its config, timer state, tasks, records or startup settings. On a fresh setup, the Study Engine scripts, offline Python runtime and dependencies are embedded in the app and extracted locally; a separate Python installation and first-run package download are not required. Windows still requests Administrator consent for the Study companion because hosts-file blocking and cleanup require elevated rights. The Notch shell itself runs asInvoker.
 
 ## Runtime and installer
 
-- The WPF app targets **.NET 10 LTS** (net10.0-windows).
-- Windows x64 publishing is **self-contained and single-file**: the .NET runtime is bundled into LxH.Notch.exe, so users do not need to install .NET separately.
-- Inno Setup creates one per-user installer: LxH-Notch-Setup-x64.exe. It installs the app and its StudyEngine files, adds a Start menu shortcut, offers an optional desktop shortcut, and includes an uninstaller.
-- Reinstalling the same AppId updates the app in place. User data is stored outside the program install directory and is not removed by uninstall.
+- WPF app targets .NET 10.
+- The app is published as a self-contained, single-file Windows x64 executable; users do not need a separate .NET runtime.
+- Inno Setup produces a per-user installer with Start Menu shortcut, optional desktop shortcut and uninstaller.
+- Settings, clipboard items, notes, notifications, calendar events and Study data are stored outside the program directory so reinstalling does not intentionally overwrite user data.
 
-When Study Mode is launched from the Notch, Windows requests Administrator consent for its companion watchdog because hosts-file blocking and cleanup require elevated rights. Only the Study companion is elevated; the Notch shell itself stays asInvoker. If consent is denied, Study Mode does not start with hosts-file blocking.
+## Validation
 
-The Notch shell itself does not need a separately installed .NET runtime. **First-time Study Mode preparation is a separate component**: when no existing C:\LxH_One_SlatePro engine is detected, it still requires Python 3.10+ and internet access to create its private virtual environment and install the Study engine's Python packages.
+GitHub Actions validates the pinned source archive, applies the maintained source overlay, checks the core Notch XAML and settings, validates the bundled Study Python scripts, builds the WPF app, publishes the self-contained Windows x64 executable, compiles the installer and smoke-tests per-user installation/uninstallation.
 
-## Source layout
-
-The baseline source archive is retained in source/archive-parts and checked against a pinned SHA-256 before build. Readable, maintained C# additions and safe patches are stored under source/overrides; Windows CI applies them after extraction. This keeps the original bundled Study engine files unchanged while allowing the Notch code and installer recipe to be reviewed and updated normally.
-
-## Study compatibility safeguards
-
-- The launcher prefers an existing stable installation at C:\LxH_One_SlatePro and leaves its config, timer state, tasks, records and startup settings untouched.
-- If no existing installation is found, it installs the bundled engine under the current user's LocalAppData folder and creates a dedicated Python virtual environment.
-- Python packages are installed only inside that virtual environment.
-- Startup integration is optional and scoped only to the current user.
-- Private config, passwords, timer state, tasks and study history are not committed to this repository.
-- The original study_mode.pyw, blocker.py, watchdog.pyw and watchdog.vbs are not modified by the Notch overlay.
-
-## Build and validation
-
-The GitHub Actions workflow verifies the original archive checksum, applies the maintained overlay, validates the bundled Study Python syntax, restores and builds the .NET 10 WPF project, publishes a self-contained Windows x64 single-file app, compiles the Inno Setup installer, and smoke-tests per-user installation and uninstallation. Actual tray interaction, Study Mode UAC, hosts-file blocking/restoration, watchdog recovery, shortcuts and Parent Break still require end-to-end testing on Windows 11.
-
-## Still in development
-
-Windows media-session controls, album art and visualizer; Calendar and reminders; Weather and location settings; a full screen-time history dashboard; disk and network throughput; QR phone transfer; file converters; full startup/settings UI; and multi-monitor/DPI polishing.
+Automated CI cannot verify real pointer feel, screen scaling, physical multi-monitor behaviour, media providers, microphone availability or the Study companion's privileged blocking/recovery behaviour. These still need end-to-end checks on the target Windows 11 laptop before calling the build a stable release.
 
 ## Privacy
 
-Clipboard and screen-time capture are opt-in. Screen-time data is local and contains no window titles, keystrokes, screenshots or page content. Study Mode private data remains on the user's PC.
+Clipboard capture, screen-time tracking and the audio spectrum visualizer are opt-in. Clipboard history stays on this PC. Screen-time data stores process names and usage seconds only. The audio visualizer processes system output in memory and does not record or save audio. Weather requires internet access; Calendar events are local-only.
 
-This is an original LxH implementation; it does not include proprietary Vayli source code, branding or artwork.
+This is an original LxH implementation and does not include proprietary third-party source code or artwork.
