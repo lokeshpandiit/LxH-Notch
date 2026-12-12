@@ -301,7 +301,8 @@ public partial class NotchWindow
             CalendarStatusText.Text = "Downloading calendar feed…";
             var imported = await _calendarIcsService.DownloadAsync(url, request.Token);
             if (_calendarWindowClosed) return;
-            var sourceKey = new Uri(url).AbsoluteUri;
+            var safeSource = new UriBuilder(new Uri(url)) { UserName = string.Empty, Password = string.Empty, Query = string.Empty, Fragment = string.Empty };
+            var sourceKey = safeSource.Uri.AbsoluteUri;
             var count = _calendarService?.ReplaceExternalSource(sourceKey, imported) ?? 0;
             CalendarStatusText.Text = $"Calendar feed synced · {count} events updated. Manual events were kept.";
         }
