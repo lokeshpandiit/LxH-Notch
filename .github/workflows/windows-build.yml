@@ -229,6 +229,24 @@ jobs:
           }
           Write-Output 'Live Study bridge process ownership, authenticated response validation, bounded status values and UI polling/command lifecycle validated.'
 
+          $studySettingsUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudySettings.cs') -Raw
+          foreach ($required in @('_studySettingsDirty','_studySettingsRefreshInFlight','MarkStudySettingsDirty()','allowDiscard','Unsaved edits are protected','_studySettingsApplyButton.IsEnabled = false')) {
+            if (-not $studySettingsUi.Contains($required)) { throw "Study settings editor dirty-state protection is missing: $required" }
+          }
+          $studyControlsUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.StudyControls.cs') -Raw
+          foreach ($required in @('_studyBridgeWasConnected','settingsSyncInterval','StudyPage.IsVisible','_studySettingsDirty','RefreshStudySettingsAsync()')) {
+            if (-not $studyControlsUi.Contains($required)) { throw "Study settings reconnect/visible-page auto-sync is missing: $required" }
+          }
+          $performanceUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Performance.cs') -Raw
+          foreach ($required in @('SetLowResourceMode(low)','_screenTimeTimer.Stop();','Interval(15, 30)','Interval(10, 20)')) {
+            if (-not $performanceUi.Contains($required)) { throw "Adaptive performance/screen-time sampling behaviour is missing: $required" }
+          }
+          $dashboardUi = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.DashboardExtras.cs') -Raw
+          if (-not $dashboardUi.Contains('RefreshRuntimePollingCadence();')) { throw 'Changing screen-time opt-in must immediately refresh the sampler cadence.' }
+          $maintainedPatch = Get-Content -LiteralPath (Join-Path $env:GITHUB_WORKSPACE 'source/overrides/Apply-LxH-Patches.ps1') -Raw
+          if (-not $maintainedPatch.Contains('APPEARANCE &amp; PERSONALIZATION')) { throw 'Settings Appearance/Personalization section is missing.' }
+          Write-Output 'Study settings edit protection, reconnect auto-sync, adaptive performance sampling and Control Center section headings validated.'
+
           Write-Output 'Compact Notch XML, all tabs, startup settings, animated expansion, resize, centring, clock, theme, drag, DPI manifest and display-change recovery validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
