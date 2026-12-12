@@ -13,10 +13,16 @@ public partial class NotchWindow
     private bool _studyStatusPollingStarted;
     private bool _studyStatusPollInFlight;
     private bool _studyBridgeDisposed;
+    private bool _studyCloseHandlerRegistered;
 
     private void StartStudyStatusPolling()
     {
         if (_studyStatusPollingStarted || _studyBridgeDisposed) return;
+        if (!_studyCloseHandlerRegistered)
+        {
+            Closed += (_, _) => DisposeStudyBridge();
+            _studyCloseHandlerRegistered = true;
+        }
         _studyStatusPollingStarted = true;
         _studyStatusTimer.Tick += StudyStatusTimer_Tick;
         _studyStatusTimer.Start();
