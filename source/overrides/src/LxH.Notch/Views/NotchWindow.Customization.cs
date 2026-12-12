@@ -34,14 +34,31 @@ public partial class NotchWindow
 
     private void ApplyNotchCustomizationFromUi()
     {
+        var previousConfiguredWidth = _settings.NotchWidth;
         _settings.NotchWidth = Math.Clamp(NotchWidthSlider.Value, 150, 420);
         _settings.NotchHeight = Math.Clamp(NotchHeightSlider.Value, 28, 70);
         _settings.ShowClock = ShowClockCheck.IsChecked == true;
 
         if (!_expanded)
         {
+            // Resize around the existing centre so dragging the width slider
+            // does not make the compact Notch drift left or right.
+            var centerX = Left + (Width / 2);
             Width = _settings.NotchWidth;
             Height = _settings.NotchHeight;
+
+            var virtualLeft = SystemParameters.VirtualScreenLeft;
+            var virtualWidth = Math.Max(Width, SystemParameters.VirtualScreenWidth);
+            Left = Math.Clamp(centerX - (Width / 2), virtualLeft, virtualLeft + virtualWidth - Width);
+
+            if (_settings.HasSavedNotchPosition)
+                _settings.NotchLeft = Left;
+        }
+        else if (_settings.HasSavedNotchPosition)
+        {
+            // While expanded, keep the saved compact pill centre anchored to
+            // the title-bar centre as its future compact width changes.
+            _settings.NotchLeft -= (_settings.NotchWidth - previousConfiguredWidth) / 2;
         }
 
         Shell.CornerRadius = new CornerRadius(Math.Min((_expanded ? 54 : Height) / 2, 30));
