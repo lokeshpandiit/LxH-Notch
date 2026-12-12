@@ -443,6 +443,7 @@ $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Ta
 Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice and Timers navigation tabs'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="6,6"/>' -Description 'Fit compact navigation tabs including offline voice'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Margin" Value="3,0"/>' -New '<Setter Property="Margin" Value="2,0"/>' -Description 'Keep all navigation tabs within the expanded Notch'
+Replace-RegexExactlyOnce -Path $xamlPath -Pattern '(?s)<StackPanel Grid.Row="1" Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,0,0,8">(.*?)</StackPanel>' -Replacement '<WrapPanel Grid.Row="1" HorizontalAlignment="Center" Margin="0,0,0,8">$1</WrapPanel>' -Description 'Wrap the expanded Notch tabs cleanly at narrow widths'
 
 $studyMarker = '          <Grid x:Name="StudyPage" Visibility="Collapsed">'
 $screenshotPage = @'
