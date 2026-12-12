@@ -21,7 +21,7 @@ LxH Notch is a compact, top-centred Windows productivity hub. The small dark pil
 - Local Notification Center for app alerts and reminders.
 - Stopwatch, countdown and 25/5 Pomodoro focus/break cycle.
 - Local Calendar events and reminders. Events are stored on this PC and reminders appear in the Notification Center.
-- Calendar interoperability: import/export `.ics` files and manually refresh a read-only HTTP(S) iCalendar feed. Synced feed events are kept separate from local events. Recurrence rules are shown in event notes but recurring occurrences are not expanded; Google/Outlook account OAuth and two-way sync are not included.
+- Calendar interoperability: import/export `.ics` files and manually refresh a read-only HTTP(S) iCalendar feed. Synced feed events are kept separate from local events. Common DAILY/WEEKLY/MONTHLY/YEARLY recurrence rules are expanded into local event entries with a 100-occurrence and 10-year scan bound. Advanced RRULE combinations such as BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY are not expanded. Google/Outlook account OAuth and two-way sync are not included.
 - Current Weather by city using Open-Meteo, including a seven-day forecast with daily high/low and precipitation chance. Weather lookup requires an internet connection.
 - Windows Media Session controls for the current supported media session, including title, artist, album, available artwork and Play/Pause/Previous/Next.
 - Optional live audio spectrum visualizer. It is OFF by default and processes system output in memory; LxH does not save or record the audio.
