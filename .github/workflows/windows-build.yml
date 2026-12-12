@@ -74,10 +74,35 @@ jobs:
           if ($ui.Window.GetAttribute('Width') -ne '220' -or $ui.Window.GetAttribute('Height') -ne '38') {
             throw 'The compact Notch default dimensions must remain 220 x 38.'
           }
+          $widthSlider = $ui.SelectSingleNode("//*[local-name()='Slider' and @*[local-name()='Name']='NotchWidthSlider']")
+          $heightSlider = $ui.SelectSingleNode("//*[local-name()='Slider' and @*[local-name()='Name']='NotchHeightSlider']")
+          if (-not $widthSlider -or $widthSlider.GetAttribute('Minimum') -ne '150' -or $widthSlider.GetAttribute('Maximum') -ne '420' -or $widthSlider.GetAttribute('Value') -ne '220') {
+            throw 'Notch width slider defaults or limits changed unexpectedly.'
+          }
+          if (-not $heightSlider -or $heightSlider.GetAttribute('Minimum') -ne '28' -or $heightSlider.GetAttribute('Maximum') -ne '70' -or $heightSlider.GetAttribute('Value') -ne '38') {
+            throw 'Notch height slider defaults or limits changed unexpectedly.'
+          }
+          $clockOption = $ui.SelectSingleNode("//*[local-name()='CheckBox' and @*[local-name()='Name']='ShowClockCheck']")
+          if (-not $clockOption -or $clockOption.GetAttribute('Checked') -ne 'NotchCustomization_Changed' -or $clockOption.GetAttribute('Unchecked') -ne 'NotchCustomization_Changed') {
+            throw 'Show/hide clock must persist changes immediately.'
+          }
+          $themeCombo = $ui.SelectSingleNode("//*[local-name()='ComboBox' and @*[local-name()='Name']='ThemeCombo']")
+          $themes = @($themeCombo.ChildNodes | Where-Object { $_.LocalName -eq 'ComboBoxItem' } | ForEach-Object { $_.GetAttribute('Content') })
+          if (($themes -join '|') -ne 'Pure Black|Ember Dark|Ocean Blue|Silver Light') {
+            throw 'The four saved Notch appearance choices are missing or out of order.'
+          }
+          $positionButtons = @($ui.SelectNodes("//*[local-name()='Button']") | ForEach-Object { $_.GetAttribute('Click') })
+          if ($positionButtons -notcontains 'SetPositionAsDefault_Click' -or $positionButtons -notcontains 'ResetNotchPosition_Click') {
+            throw 'Save-default-position and reset-position actions must both be present.'
+          }
           $dragHeaders = @($ui.SelectNodes("//*[local-name()='StackPanel']") | Where-Object { $_.GetAttribute('DockPanel.Dock') -eq 'Left' -and $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
           $dockPanelDragHandlers = @($ui.SelectNodes("//*[local-name()='DockPanel']") | Where-Object { $_.GetAttribute('MouseLeftButtonDown') -eq 'NotchDragArea_MouseLeftButtonDown' })
           if ($dragHeaders.Count -ne 1 -or $dockPanelDragHandlers.Count -ne 0) { throw 'Only the expanded Notch title area should be draggable; close-button clicks must not be intercepted.' }
-          Write-Output 'Compact Notch XML, all 15 tabs, default dimensions and drag header validated.'
+          $settingsSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Models/AppSettings.cs') -Raw
+          foreach ($property in @('NotchWidth','NotchHeight','ShowClock','HasSavedNotchPosition','NotchLeft','NotchTop')) {
+            if ($settingsSource -notmatch ('public (?:double|bool) ' + $property + ' \{ get; set; \}')) { throw "Persisted Notch property is missing: $property" }
+          }
+          Write-Output 'Compact Notch XML, 15 tabs, resize limits, theme choices, clock toggle, saved-position actions and drag target validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
         shell: pwsh
