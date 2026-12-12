@@ -115,6 +115,7 @@ Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    public async Task
             throw new InvalidOperationException("The built-in Study Python runtime is incomplete. Reinstall the LxH Notch executable.");
 
         File.WriteAllText(Path.Combine(RootDirectory, "python_path.txt"), PythonwExe, Encoding.UTF8);
+        EnsureExistingInstallBridge(progress);
         progress?.Report("Built-in Python runtime and Study packages are ready. No separate Python download is required.");
         return Task.CompletedTask;
     }
@@ -127,22 +128,69 @@ $existingBridgeMethod = @'
     {
         var bundledRoot = _bundledDirectory;
         var sourceBridge = Path.Combine(bundledRoot, "study_control_bridge.py");
-        if (!File.Exists(sourceBridge))
-            throw new FileNotFoundException("The embedded Study bridge helper is missing.", sourceBridge);
+        var sourceSettingsBridge = Path.Combine(bundledRoot, "study_settings_bridge.py");
+        if (!File.Exists(sourceBridge) || !File.Exists(sourceSettingsBridge))
+            throw new FileNotFoundException("The embedded Study settings bridge bundle is incomplete.");
 
         Directory.CreateDirectory(RootDirectory);
         var targetBridge = Path.Combine(RootDirectory, "study_control_bridge.py");
-        if (!File.Exists(targetBridge))
+        if (File.Exists(targetBridge))
+        {
+            var current = File.ReadAllText(targetBridge, Encoding.UTF8);
+            if (!current.Contains("# LxH_NOTCH_BRIDGE_PROTOCOL = 2", StringComparison.Ordinal))
+            {
+                if (!current.Contains("class _StudyBridgeHandler", StringComparison.Ordinal)
+                    || !current.Contains("start_study_control_bridge", StringComparison.Ordinal))
+                    throw new InvalidOperationException("An unrecognized Study bridge helper is present. It was left unchanged.");
+                var oldHelperBackup = targetBridge + ".lxh-notch-v1.bak";
+                if (!File.Exists(oldHelperBackup)) File.Copy(targetBridge, oldHelperBackup, overwrite: false);
+                AtomicFileStorage.WriteAllText(targetBridge, File.ReadAllText(sourceBridge, Encoding.UTF8), createBackup: true);
+                progress?.Report("The Notch-owned Study bridge helper was upgraded to authenticated settings protocol v2.");
+            }
+        }
+        else
+        {
             File.Copy(sourceBridge, targetBridge, overwrite: false);
+        }
+
+        var targetSettingsBridge = Path.Combine(RootDirectory, "study_settings_bridge.py");
+        if (File.Exists(targetSettingsBridge))
+        {
+            var existingSettingsHelper = File.ReadAllText(targetSettingsBridge, Encoding.UTF8);
+            if (!existingSettingsHelper.Contains("def create_settings_callbacks(namespace):", StringComparison.Ordinal))
+            {
+                var settingsBackup = targetSettingsBridge + ".pre-v2.bak";
+                if (!File.Exists(settingsBackup)) File.Copy(targetSettingsBridge, settingsBackup, overwrite: false);
+                AtomicFileStorage.WriteAllText(targetSettingsBridge,
+                    File.ReadAllText(sourceSettingsBridge, Encoding.UTF8), createBackup: true);
+            }
+        }
+        else
+        {
+            File.Copy(sourceSettingsBridge, targetSettingsBridge, overwrite: false);
+        }
 
         var scriptPath = Path.Combine(RootDirectory, "study_mode.pyw");
         if (!File.Exists(scriptPath))
-            throw new FileNotFoundException("The existing Study Mode script could not be found. No timer or settings files were changed.", scriptPath);
+            throw new FileNotFoundException("The Study Mode script could not be found. No timer or settings files were changed.", scriptPath);
 
         var source = File.ReadAllText(scriptPath, Encoding.UTF8);
-        if (source.Contains("# LxH NOTCH STUDY CONTROL BRIDGE", StringComparison.Ordinal))
+        const string startMarker = "# LxH NOTCH STUDY CONTROL BRIDGE";
+        const string endMarker = "# END LxH NOTCH STUDY CONTROL BRIDGE";
+        var startIndex = source.IndexOf(startMarker, StringComparison.Ordinal);
+        var endIndex = source.IndexOf(endMarker, StringComparison.Ordinal);
+        if ((startIndex >= 0) != (endIndex >= 0) || (endIndex >= 0 && endIndex < startIndex))
+            throw new InvalidOperationException("The existing Notch bridge markers are incomplete. The Study script was left unchanged.");
+        if (startIndex >= 0 &&
+            (source.IndexOf(startMarker, startIndex + startMarker.Length, StringComparison.Ordinal) >= 0 ||
+             source.IndexOf(endMarker, endIndex + endMarker.Length, StringComparison.Ordinal) >= 0))
+            throw new InvalidOperationException("The existing Notch bridge markers are ambiguous. The Study script was left unchanged.");
+
+        if (startIndex >= 0 &&
+            source.Contains("create_settings_callbacks(globals())", StringComparison.Ordinal) &&
+            source.Contains("_lxh_notch_apply_settings_patch", StringComparison.Ordinal))
         {
-            progress?.Report("The Notch bridge is already present. The running Study Mode process was not restarted.");
+            progress?.Report("Study settings bridge protocol v2 is already enabled. The running Study process was not restarted.");
             return;
         }
 
@@ -162,17 +210,23 @@ $existingBridgeMethod = @'
             "def toggle_manual_pause(",
             "def get_study_day(",
             "def get_current_schedule_slot(",
-            "def exited_today("
+            "def exited_today(",
+            "def passive_after_completion_today(",
+            "def required_tasks_completed_today(",
+            "def reload_external_config_if_changed(",
+            "def save_config(",
+            "def save_state(",
+            "def update_timer("
         };
         var missing = requiredMarkers.Where(marker => !source.Contains(marker, StringComparison.Ordinal)).ToArray();
         if (missing.Length > 0)
             throw new InvalidOperationException(
-                "This installed Study Mode version is different from the supported bridge interface. No source or state files were modified. Missing: "
+                "This installed Study Mode version is not compatible with the safe settings bridge. No original files were changed. Missing: "
                 + string.Join(", ", missing));
 
         const string mainLoop = "app.mainloop()";
         var mainLoopIndex = source.LastIndexOf(mainLoop, StringComparison.Ordinal);
-        if (mainLoopIndex < 0 || source.IndexOf(mainLoop, StringComparison.Ordinal) != mainLoopIndex)
+        if (startIndex < 0 && (mainLoopIndex < 0 || source.IndexOf(mainLoop, StringComparison.Ordinal) != mainLoopIndex))
             throw new InvalidOperationException("Could not identify one safe Study Mode startup point. The original script was left unchanged.");
 
         var backupPath = scriptPath + ".lxh-notch-original.bak";
@@ -223,34 +277,52 @@ def _lxh_notch_status_snapshot():
         return {"phase": "STATUS UNAVAILABLE", "remaining_seconds": 0}
 
 try:
+    from study_settings_bridge import create_settings_callbacks
+    _lxh_notch_settings_snapshot, _lxh_notch_apply_settings_patch = create_settings_callbacks(globals())
+except Exception as _settings_bridge_error:
+    _startup_log("NOTCH SETTINGS BRIDGE ERROR: " + repr(_settings_bridge_error))
+    _lxh_notch_settings_snapshot = None
+    _lxh_notch_apply_settings_patch = None
+
+try:
     from study_control_bridge import start_study_control_bridge
-    start_study_control_bridge(app, {
-        'start_study': start_study_from_tray,
-        'quick_study': lambda: quick_study_duration_dialog(app),
-        'show_timer': show_window,
-        'hide_timer': hide_window,
-        'today_tasks': show_tasks_window,
-        'edit_tasks': show_edit_tasks,
-        'study_records': show_records,
-        'settings': open_settings,
-        'reset_today': reset_today,
-        'exit_today': tray_exit,
-        'skip_starting_break': skip_starting_break,
-        'start_parent_break': start_parent_break,
-        'end_parent_break': stop_parent_break_hotkey,
-        'pause_resume': toggle_manual_pause,
-    }, _startup_log, _lxh_notch_status_snapshot)
+    start_study_control_bridge(
+        app,
+        {
+            'start_study': start_study_from_tray,
+            'quick_study': lambda: quick_study_duration_dialog(app),
+            'show_timer': show_window,
+            'hide_timer': hide_window,
+            'today_tasks': show_tasks_window,
+            'edit_tasks': show_edit_tasks,
+            'study_records': show_records,
+            'settings': open_settings,
+            'reset_today': reset_today,
+            'exit_today': tray_exit,
+            'skip_starting_break': skip_starting_break,
+            'start_parent_break': start_parent_break,
+            'end_parent_break': stop_parent_break_hotkey,
+            'pause_resume': toggle_manual_pause,
+        },
+        _startup_log,
+        _lxh_notch_status_snapshot,
+        _lxh_notch_settings_snapshot,
+        _lxh_notch_apply_settings_patch,
+    )
 except Exception as _lxh_bridge_error:
     _startup_log('NOTCH CONTROL BRIDGE ERROR: ' + repr(_lxh_bridge_error))
 # END LxH NOTCH STUDY CONTROL BRIDGE
 """;
 
-        var updated = source.Insert(mainLoopIndex, bridgeHook + Environment.NewLine + Environment.NewLine);
-        File.WriteAllText(scriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
-        progress?.Report("Notch controls enabled for the existing Study installation. Its current running process was left untouched; the bridge activates on the next normal Study Mode launch. Original config, timer state, tasks and records remain in place.");
+        var updated = startIndex >= 0
+            ? source[..startIndex] + bridgeHook + Environment.NewLine + source[(endIndex + endMarker.Length)..]
+            : source.Insert(mainLoopIndex, bridgeHook + Environment.NewLine + Environment.NewLine);
+        AtomicFileStorage.WriteAllText(scriptPath, updated, createBackup: true);
+        progress?.Report("Study settings and controls bridge v2 is ready. Original timer, tasks, records, blockers, shortcuts and config/state paths remain owned by Study Mode; it activates on the next normal Study launch.");
     }
 
 '@
+Replace-ExactlyOnce -Path $studyService -Old '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)' -New ($existingBridgeMethod + '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)') -Description 'Add backup-first Study bridge v2 and safe settings synchronisation'
 Replace-ExactlyOnce -Path $studyService -Old '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)' -New ($existingBridgeMethod + '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)') -Description 'Add safe backup-first bridge activation for existing Study installations'
 
 
