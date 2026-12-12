@@ -484,13 +484,21 @@ Replace-ExactlyOnce -Path $windowCode -Old '"Independent Study Mode companion" }
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
     private void Window_Loaded(object sender, RoutedEventArgs e)
     {
+        InitializeDashboardExtras();
+        InitializeVoiceCommands();
+        InitializeTimerTools();
+        InitializeCalendar();
+        InitializeWeatherSettings();
+        InitializeMediaControls();
+        InitializeClipboardControls();
+        StartStudyStatusPolling();
         InitializeNotchCustomization();
         PositionAtTopCenter();
         _focusRemaining = TimeSpan.FromMinutes(Math.Clamp(_settings.FocusMinutes, 1, 180));
         UpdateFocusDisplay();
         UpdateClock(); UpdateSystemStats();
     }
-'@ -Description 'Initialize persisted Notch settings at startup'
+'@ -Description 'Initialize all productivity services and persisted Notch settings at startup'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void PositionAtTopCenter\(\)\s*\{.*?\n    \}' -Replacement @'
     private void PositionAtTopCenter()
     {
@@ -744,7 +752,7 @@ Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settin
 Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true;' -New '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true; _settings.BatteryAlertsEnabled = BatteryAlertsCheck.IsChecked == true;' -Description 'Save battery alert setting'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkText;' -New 'NetworkText.Text = _stats.NetworkText; UpdateDashboardExtras();' -Description 'Refresh alerts and daily score with system stats'
-Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeVoiceCommands();' + [Environment]::NewLine + '        InitializeTimerTools();' + [Environment]::NewLine + '        InitializeCalendar();' + [Environment]::NewLine + '        InitializeWeatherSettings();' + [Environment]::NewLine + '        InitializeMediaControls();' + [Environment]::NewLine + '        InitializeClipboardControls();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize all productivity services and live Study status'
+
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)_loadingSettings = false;\s*ApplyEyeAppearance\(\);\s*ScheduleBlink\(\);' -Replacement '_loadingSettings = false; ApplyEyeAppearance(); ApplyAppTheme(); ScheduleBlink();' -Description 'Apply selected light or dark app palette during initial settings load'
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)_storage\.Save\(_settings\);\s*ApplyEyeAppearance\(\);\s*ScheduleBlink\(\);' -Replacement '_storage.Save(_settings); ApplyEyeAppearance(); ApplyAppTheme(); ScheduleBlink();' -Description 'Apply theme changes immediately when settings are saved'
 Replace-ExactlyOnce -Path $windowCode -Old '        _expanded = true;' -New '        _expanded = true;' + [Environment]::NewLine + '        ApplyAppTheme();' -Description 'Apply expanded light theme when opening the Notch'
