@@ -79,6 +79,10 @@ jobs:
           $bundle = Join-Path (Split-Path $env:PROJECT_PATH -Parent) 'StudyEngineBundle.zip'
           Compress-Archive -Path (Join-Path $study '*') -DestinationPath $bundle -CompressionLevel Optimal -Force
           if (-not (Test-Path -LiteralPath $bundle)) { throw 'The embedded Study Engine ZIP was not created.' }
+          # The ZIP is now the embedded project resource. Remove its expanded Python runtime
+          # before dotnet build so SDK default Compile globs never treat Tcl/Tk .cs text files
+          # shipped with CPython as application C# source files.
+          Remove-Item -LiteralPath $runtime -Recurse -Force
           $composed = Join-Path $env:RUNNER_TEMP 'LxH_Notch_Integrated_Ready_Source.zip'
           Compress-Archive -Path (Join-Path $env:SOURCE_ROOT 'LxH-Notch') -DestinationPath $composed -CompressionLevel Optimal -Force
           "SOURCE_ARCHIVE=$composed" | Out-File -FilePath $env:GITHUB_ENV -Encoding utf8 -Append
