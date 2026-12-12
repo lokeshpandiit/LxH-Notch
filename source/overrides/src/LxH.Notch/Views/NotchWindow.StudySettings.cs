@@ -412,12 +412,11 @@ public partial class NotchWindow
                 patch["active_mode"] = selectedMode;
             foreach (var pair in _studyListEditors)
                 patch[pair.Key] = pair.Value.Text
-                    .Split(new[] { "
-", "
-", "" }, StringSplitOptions.RemoveEmptyEntries)
+                    .Replace("\r\n", "\n").Replace('\r', '\n')
+                    .Split('\n', StringSplitOptions.RemoveEmptyEntries)
                     .Select(value => value.Trim())
                     .Where(value => value.Length > 0)
-                    .ToArray();
+                    .ToArray();         .ToArray();
 
             if (_studyScheduleEditor is not null)
             {
