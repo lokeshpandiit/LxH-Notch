@@ -79,7 +79,7 @@ jobs:
           if (-not $widthSlider -or $widthSlider.GetAttribute('Minimum') -ne '150' -or $widthSlider.GetAttribute('Maximum') -ne '420' -or $widthSlider.GetAttribute('Value') -ne '220') {
             throw 'Notch width slider defaults or limits changed unexpectedly.'
           }
-          if (-not $heightSlider -or $heightSlider.GetAttribute('Minimum') -ne '28' -or $heightSlider.GetAttribute('Maximum') -ne '70' -or $heightSlider.GetAttribute('Value') -ne '38') {
+          if (-not $heightSlider -or $heightSlider.GetAttribute('Minimum') -ne '36' -or $heightSlider.GetAttribute('Maximum') -ne '70' -or $heightSlider.GetAttribute('Value') -ne '38') {
             throw 'Notch height slider defaults or limits changed unexpectedly.'
           }
           $clockOption = $ui.SelectSingleNode("//*[local-name()='CheckBox' and @*[local-name()='Name']='ShowClockCheck']")
@@ -103,19 +103,27 @@ jobs:
             if ($settingsSource -notmatch ('public (?:double|bool) ' + $property + ' \{ get; set; \}')) { throw "Persisted Notch property is missing: $property" }
           }
           $customizationSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Customization.cs') -Raw
-          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left;','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = visibility;','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();')) {
+          foreach ($requiredLogic in @('var centerX = Left + (Width / 2);','_settings.NotchLeft = Left;','_settings.ShowClock = ShowClockCheck.IsChecked == true;','ClockText.Visibility = visibility;','ExpandedClock.Visibility = visibility;','DragMove();','SaveCurrentNotchPosition();','Math.Clamp(NotchHeightSlider.Value, 36, 70);')) {
             if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
           }
           $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
           $startupMatch = [regex]::Match($windowCode, '(?s)private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{(.*?)\n    \}')
           if (-not $startupMatch.Success) { throw 'Window_Loaded startup method could not be found.' }
-          foreach ($startupCall in @('InitializeNotchCustomization();','InitializeDashboardExtras();','StartStudyStatusPolling();','InitializeClipboardControls();')) {
+          foreach ($startupCall in @('InitializeNotchCustomization();','InitializeDashboardExtras();','StartStudyStatusPolling();','InitializeClipboardControls();','InitializeScreenCompatibility();')) {
             if (-not $startupMatch.Groups[1].Value.Contains($startupCall)) { throw "Required Notch startup call is missing: $startupCall" }
           }
           if (-not $windowCode.Contains('Left = Math.Clamp(savedLeft, virtualLeft, virtualLeft + virtualWidth - Width);') -or -not $windowCode.Contains('Top = Math.Clamp(_settings.NotchTop, virtualTop, virtualTop + virtualHeight - Height);')) {
             throw 'Saved Notch position must be clamped to the visible virtual desktop on startup.'
           }
-          Write-Output 'Compact Notch XML, all tabs, startup settings, resize, centring, clock, theme, drag and saved-position logic validated.'
+          $transitionSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Transition.cs') -Raw
+          foreach ($required in @('AnimateNotchTransition(bool expand)','Stopwatch.StartNew()','Cubic','targetLeft','CompactView.Opacity','ExpandedView.Opacity','StopNotchTransition()')) {
+            if (-not $transitionSource.Contains($required)) { throw "Smooth Notch transition logic is missing: $required" }
+          }
+          $screenSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.ScreenCompatibility.cs') -Raw
+          foreach ($required in @('SystemEvents.DisplaySettingsChanged','SystemParameters.VirtualScreenLeft','SystemParameters.VirtualScreenWidth','SystemParameters.VirtualScreenHeight')) {
+            if (-not $screenSource.Contains($required)) { throw "Multi-monitor screen compatibility logic is missing: $required" }
+          }
+          Write-Output 'Compact Notch XML, all tabs, startup settings, animated expansion, resize, centring, clock, theme, drag, DPI manifest and display-change recovery validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
         shell: pwsh
