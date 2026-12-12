@@ -9,12 +9,14 @@ namespace LxH.Notch.Services;
 /// <summary>
 /// Reads and writes standard iCalendar (.ics) files and read-only HTTP(S) calendar feeds.
 /// Imported feeds are kept separate from events created locally in LxH.
-/// Recurrence rules are retained in Notes for transparency; individual recurrence instances
-/// are not expanded in this first offline-capable implementation.
+/// Common daily, weekly, monthly and yearly recurrence rules are expanded locally with a
+/// bounded occurrence count. Unsupported recurrence extensions remain visible in Notes.
 /// </summary>
 public sealed class CalendarIcsSyncService
 {
     private const int MaximumCalendarBytes = 2 * 1024 * 1024;
+    private const int MaximumRecurrenceOccurrences = 100;
+    private const int MaximumRecurrenceDaysScanned = 3660;
     private static readonly HttpClient Client = CreateClient();
 
     private static HttpClient CreateClient()
@@ -106,7 +108,11 @@ public sealed class CalendarIcsSyncService
                 if (current is not null)
                 {
                     var item = BuildEvent(current, sourceKey);
-                    if (item is not null) results.Add(item);
+                    if (item is not null)
+                    {
+                        results.Add(item);
+                        results.AddRange(ExpandRecurringEvents(current, item));
+                    }
                 }
                 current = null;
                 continue;
@@ -144,6 +150,163 @@ public sealed class CalendarIcsSyncService
             ExternalUid = uid,
             SourceKey = sourceKey
         };
+    }
+
+
+    /// <summary>
+    /// Expands common RFC 5545 RRULE patterns into individual upcoming event entries.
+    /// Work is bounded to 100 generated occurrences and ten years of date scanning.
+    /// Advanced combinations (BYSETPOS, BYWEEKNO, RDATE/EXDATE and ordinal BYDAY)
+    /// are left unexpanded but the original RRULE remains visible in Notes.
+    /// </summary>
+    private static IReadOnlyList<Models.CalendarEventItem> ExpandRecurringEvents(
+        Dictionary<string, (string Parameters, string Value)> values,
+        Models.CalendarEventItem source)
+    {
+        if (!values.TryGetValue("RRULE", out var recurrence)) return Array.Empty<Models.CalendarEventItem>();
+
+        var rule = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var part in recurrence.Value.Split(';', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var pair = part.Split('=', 2);
+            if (pair.Length == 2 && !string.IsNullOrWhiteSpace(pair[0]))
+                rule[pair[0].Trim()] = pair[1].Trim();
+        }
+
+        if (!rule.TryGetValue("FREQ", out var frequency)) return Array.Empty<Models.CalendarEventItem>();
+        frequency = frequency.ToUpperInvariant();
+        if (frequency is not ("DAILY" or "WEEKLY" or "MONTHLY" or "YEARLY"))
+            return Array.Empty<Models.CalendarEventItem>();
+
+        var interval = TryGetPositiveInt(rule, "INTERVAL", out var parsedInterval)
+            ? Math.Clamp(parsedInterval, 1, 365)
+            : 1;
+        var occurrenceLimit = TryGetPositiveInt(rule, "COUNT", out var count)
+            ? Math.Clamp(count, 1, MaximumRecurrenceOccurrences)
+            : MaximumRecurrenceOccurrences;
+        DateTime? until = null;
+        if (rule.TryGetValue("UNTIL", out var untilValue)
+            && TryParseDate(untilValue, string.Empty, out var parsedUntil))
+        {
+            until = untilValue.Length == 8
+                ? parsedUntil.Date.AddDays(1).AddTicks(-1)
+                : parsedUntil;
+        }
+
+        var weekdays = ParseWeekdays(rule);
+        if (frequency == "WEEKLY" && weekdays.Count == 0)
+            weekdays.Add(source.StartAt.DayOfWeek);
+
+        var monthDays = ParseIntList(rule, "BYMONTHDAY")
+            .Where(day => day is >= -31 and <= 31 && day != 0)
+            .Distinct()
+            .ToArray();
+        var months = ParseIntList(rule, "BYMONTH")
+            .Where(month => month is >= 1 and <= 12)
+            .Distinct()
+            .ToArray();
+
+        var start = source.StartAt;
+        var firstWeekStart = start.Date.AddDays(-(((int)start.DayOfWeek + 6) % 7));
+        var generated = new List<Models.CalendarEventItem>();
+        var countedOccurrences = 1; // DTSTART is the first RRULE occurrence.
+
+        for (var offset = 1; offset <= MaximumRecurrenceDaysScanned && generated.Count < MaximumRecurrenceOccurrences; offset++)
+        {
+            var date = start.Date.AddDays(offset);
+            var candidate = false;
+
+            switch (frequency)
+            {
+                case "DAILY":
+                    candidate = offset % interval == 0;
+                    break;
+
+                case "WEEKLY":
+                    var weekOffset = (int)((date.Date - firstWeekStart).TotalDays / 7);
+                    candidate = weekOffset % interval == 0 && weekdays.Contains(date.DayOfWeek);
+                    break;
+
+                case "MONTHLY":
+                    var monthOffset = (date.Year - start.Year) * 12 + date.Month - start.Month;
+                    candidate = monthOffset > 0 && monthOffset % interval == 0
+                        && IsMonthDayMatch(date, start.Day, monthDays);
+                    break;
+
+                case "YEARLY":
+                    var yearOffset = date.Year - start.Year;
+                    var allowedMonths = months.Length == 0 ? new[] { start.Month } : months;
+                    candidate = yearOffset > 0 && yearOffset % interval == 0
+                        && allowedMonths.Contains(date.Month)
+                        && IsMonthDayMatch(date, start.Day, monthDays);
+                    break;
+            }
+
+            if (!candidate) continue;
+            var occurrence = date.Add(start.TimeOfDay);
+            if (until is DateTime end && occurrence > end) break;
+            countedOccurrences++;
+            if (countedOccurrences > occurrenceLimit) break;
+
+            generated.Add(new Models.CalendarEventItem
+            {
+                Title = source.Title,
+                StartAt = DateTime.SpecifyKind(occurrence, DateTimeKind.Local),
+                Notes = source.Notes,
+                SourceKey = source.SourceKey,
+                ExternalUid = source.ExternalUid + "#" + occurrence.ToString("yyyyMMdd'T'HHmmss", CultureInfo.InvariantCulture)
+            });
+        }
+
+        return generated;
+    }
+
+    private static bool TryGetPositiveInt(Dictionary<string, string> rule, string key, out int value)
+    {
+        value = 0;
+        return rule.TryGetValue(key, out var raw)
+            && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out value)
+            && value > 0;
+    }
+
+    private static IEnumerable<int> ParseIntList(Dictionary<string, string> rule, string key)
+    {
+        if (!rule.TryGetValue(key, out var raw)) return Array.Empty<int>();
+        return raw.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(value => int.TryParse(value, NumberStyles.Integer, CultureInfo.InvariantCulture, out var parsed)
+                ? parsed : int.MinValue)
+            .Where(value => value != int.MinValue);
+    }
+
+    private static HashSet<DayOfWeek> ParseWeekdays(Dictionary<string, string> rule)
+    {
+        var result = new HashSet<DayOfWeek>();
+        if (!rule.TryGetValue("BYDAY", out var raw)) return result;
+        foreach (var item in raw.Split(',', StringSplitOptions.RemoveEmptyEntries))
+        {
+            var code = item.Trim().ToUpperInvariant();
+            if (code.Length != 2) continue; // Ordinal BYDAY values are intentionally not expanded.
+            var day = code switch
+            {
+                "MO" => DayOfWeek.Monday,
+                "TU" => DayOfWeek.Tuesday,
+                "WE" => DayOfWeek.Wednesday,
+                "TH" => DayOfWeek.Thursday,
+                "FR" => DayOfWeek.Friday,
+                "SA" => DayOfWeek.Saturday,
+                "SU" => DayOfWeek.Sunday,
+                _ => (DayOfWeek?)null
+            };
+            if (day is DayOfWeek valid) result.Add(valid);
+        }
+        return result;
+    }
+
+    private static bool IsMonthDayMatch(DateTime date, int defaultDay, IReadOnlyList<int> monthDays)
+    {
+        if (monthDays.Count == 0) return date.Day == defaultDay;
+        var daysInMonth = DateTime.DaysInMonth(date.Year, date.Month);
+        return monthDays.Any(day => day > 0 ? day == date.Day : daysInMonth + day + 1 == date.Day);
     }
 
     private static bool TryParseDate(string value, string parameters, out DateTime local)
