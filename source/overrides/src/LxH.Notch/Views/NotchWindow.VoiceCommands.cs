@@ -11,9 +11,9 @@ public partial class NotchWindow
     private void InitializeVoiceCommands()
     {
         _voiceCommands = new OfflineVoiceCommandService();
-        _voiceCommands.CommandRecognized += (_, phrase) =>
+        _voiceCommands.CommandRecognized += phrase =>
             Dispatcher.BeginInvoke(new Action(() => ExecuteVoiceCommand(phrase)));
-        _voiceCommands.StatusChanged += (_, message) =>
+        _voiceCommands.StatusChanged += message =>
             Dispatcher.BeginInvoke(new Action(() => VoiceStatusText.Text = message));
 
         VoiceStartButton.IsEnabled = true;
