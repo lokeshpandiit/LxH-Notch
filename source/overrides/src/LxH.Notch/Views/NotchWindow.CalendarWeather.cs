@@ -21,6 +21,7 @@ public partial class NotchWindow
     {
         _calendarService = new CalendarReminderService(_storage);
         CalendarEventsList.ItemsSource = _calendarService.Events;
+        InitializeCalendarSyncUi();
         CalendarDatePicker.SelectedDate = DateTime.Today;
         CalendarTimeBox.Text = DateTime.Now.AddHours(1).ToString("HH:mm", CultureInfo.InvariantCulture);
         _calendarReminderTimer.Tick += (_, _) => CheckCalendarReminders();
@@ -32,6 +33,7 @@ public partial class NotchWindow
             _calendarReminderTimer.Stop();
             _weatherRefreshTimer.Stop();
             _weatherRequestCancellation?.Cancel();
+            _calendarSyncCancellation?.Cancel();
         };
         CheckCalendarReminders();
     }
@@ -116,6 +118,7 @@ public partial class NotchWindow
         WeatherStatusText.Text = string.IsNullOrWhiteSpace(_settings.WeatherLocation)
             ? "Enter a city to see current weather. Internet is required."
             : "Weather is ready to refresh.";
+        InitializeWeatherForecastUi();
         _weatherRefreshTimer.Tick += async (_, _) => await RefreshWeatherAsync(false);
         if (!string.IsNullOrWhiteSpace(_settings.WeatherLocation))
             _ = RefreshWeatherAsync(false);
@@ -160,6 +163,7 @@ public partial class NotchWindow
             WeatherHumidityText.Text = $"Humidity · {current.HumidityPercent}%";
             WeatherWindText.Text = $"Wind · {current.WindSpeedKmh:0.#} km/h";
             WeatherStatusText.Text = $"Updated {current.UpdatedAt:dd MMM · HH:mm} · Open-Meteo";
+            UpdateWeatherForecast(current.Forecast);
             _weatherRefreshTimer.Start();
         }
         catch (OperationCanceledException)
