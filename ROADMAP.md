@@ -6,6 +6,7 @@
 - [x] Theme-aware Living Eyes and customization
 - [x] Home, Files, Clipboard, Focus, Notes, Settings and Study navigation
 - [x] Local Notes and File Shelf
+- [ ] Clipboard reliability verification (mixed text+image formats, delayed rendering, copy/paste and persistence) — capture logic hardened; CI + Windows manual validation pending
 - [x] Opt-in clipboard text/image history
 - [x] Basic CPU/RAM/Battery/Network cards
 - [x] Correct Study page sibling layout (not nested under Settings)
@@ -29,6 +30,17 @@
 - [x] CI smoke-test the install and uninstall paths
 - [ ] Manual Windows 11 in-place upgrade and user-data preservation test
 
+## Agreed next integrations
+- [ ] Offline voice commands (Windows offline speech engine; verify language-pack availability)
+- [ ] Quick Launcher polish and keyboard-first navigation
+- [ ] Daily Productivity Score with clear calculation and live refresh
+- [ ] Quick Notes autosave, pinning and recovery
+- [ ] Notification Center with permission-aware local history
+- [ ] Smart Battery Alerts with configurable thresholds and quiet hours
+- [ ] Dark + Light theme option across all Notch surfaces
+- [ ] Live Study control bridge: timer/state synchronization and safe live settings apply
+- [ ] Remove Study tray icon only after Notch controls and recovery pass manual tests
+
 ## Remaining Notch integrations
 - [ ] Windows Media Session controls, album artwork and visualizer
 - [ ] Calendar events, reminders and provider sync
@@ -37,8 +49,9 @@
 - [ ] Disk usage and detailed network throughput
 - [ ] QR phone transfer and file converters
 - [ ] Full startup/settings UI
+- [ ] Single-EXE Study deployment: bundle Python runtime and all Study dependencies; eliminate first-run package downloads
 - [ ] Accessibility, performance, multi-monitor and DPI testing
 
 ## Validation notes
 
-Windows CI verifies the pinned source archive, applies the maintained overlay, checks the original bundled Python scripts, builds on .NET 10, publishes the self-contained x64 app, compiles the installer, and installs/uninstalls it silently in a smoke test. Actual Study Mode blocking, tray UX, UAC prompts, Windows shortcuts and recovery behavior must still be tested on a Windows 11 PC.
+Windows CI verifies the pinned source archive, applies the maintained overlay, checks the original bundled Python scripts, builds on .NET 10, publishes the self-contained x64 app, compiles the installer, and installs/uninstalls it silently in a smoke test. Actual Study Mode blocking, tray UX, UAC prompts, Windows shortcuts and recovery behavior must still be tested on a Windows 11 PC. The current self-contained EXE bundles the .NET app runtime, but the fresh Study companion setup still prepares a Python environment; therefore the strict one-EXE/no-extra-download target is not yet met.
