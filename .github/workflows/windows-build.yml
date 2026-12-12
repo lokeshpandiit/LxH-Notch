@@ -116,7 +116,7 @@ jobs:
             throw 'Saved Notch position must be clamped to the visible virtual desktop on startup.'
           }
           $transitionSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.Transition.cs') -Raw
-          foreach ($required in @('AnimateNotchTransition(bool expand)','Stopwatch.StartNew()','Cubic','targetLeft','CompactView.Opacity','ExpandedView.Opacity','StopNotchTransition()')) {
+          foreach ($required in @('AnimateNotchTransition(bool expand)','Stopwatch.StartNew()','Math.Pow(1d - progress, 3d)','targetLeft','CompactView.Opacity','ExpandedView.Opacity','StopNotchTransition()')) {
             if (-not $transitionSource.Contains($required)) { throw "Smooth Notch transition logic is missing: $required" }
           }
           $screenSource = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.ScreenCompatibility.cs') -Raw
