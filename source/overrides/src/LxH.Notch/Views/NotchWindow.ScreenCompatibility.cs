@@ -24,6 +24,7 @@ public partial class NotchWindow
         {
             SystemEvents.DisplaySettingsChanged += ScreenDisplaySettingsChanged;
             _displayChangeDebounceTimer.Tick += DisplayChangeDebounceTimer_Tick;
+            IsVisibleChanged += ScreenCompatibility_VisibilityChanged;
             _screenCompatibilityHooked = true;
         }
         catch
@@ -43,6 +44,13 @@ public partial class NotchWindow
             _displayChangeDebounceTimer.Stop();
             _displayChangeDebounceTimer.Start();
         }));
+    }
+
+    private void ScreenCompatibility_VisibilityChanged(object? sender, DependencyPropertyChangedEventArgs e)
+    {
+        if (e.NewValue is not true || Dispatcher.HasShutdownStarted) return;
+        _displayChangeDebounceTimer.Stop();
+        _displayChangeDebounceTimer.Start();
     }
 
     private void DisplayChangeDebounceTimer_Tick(object? sender, EventArgs e)
@@ -82,6 +90,7 @@ public partial class NotchWindow
     {
         Closed -= ScreenCompatibility_Closed;
         _displayChangeDebounceTimer.Stop();
+        IsVisibleChanged -= ScreenCompatibility_VisibilityChanged;
         _displayChangeDebounceTimer.Tick -= DisplayChangeDebounceTimer_Tick;
         if (!_screenCompatibilityHooked) return;
         SystemEvents.DisplaySettingsChanged -= ScreenDisplaySettingsChanged;
