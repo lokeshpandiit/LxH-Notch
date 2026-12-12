@@ -561,6 +561,18 @@ $notchControls = $themeRow + @'
 Replace-ExactlyOnce -Path $xamlPath -Old $themeRow -New $notchControls -Description 'Notch size, position and clock settings'
 Replace-ExactlyOnce -Path $xamlPath -Old 'NOTCH SIZE & POSITION' -New 'NOTCH SIZE &amp; POSITION' -Description 'Escape ampersand in XAML notch settings label'
 
+$studyStatusAnchor = '<TextBlock x:Name="StudyStatusText" Text="Study module is not prepared yet." Foreground="#A8BFFF" FontSize="10" TextWrapping="Wrap" Margin="0,11,0,0"/>'
+$studySettingsCard = $studyStatusAnchor + @'
+                    <Border x:Name="StudySettingsCard" Background="#10141E" BorderBrush="#303A50" BorderThickness="1" CornerRadius="11" Padding="10" Margin="2,10,2,4">
+                      <StackPanel>
+                        <TextBlock Text="LIVE STUDY SETTINGS" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold" Margin="0,0,0,7"/>
+                        <StackPanel x:Name="StudySettingsContentPanel"/>
+                      </StackPanel>
+                    </Border>
+'@
+Replace-ExactlyOnce -Path $xamlPath -Old $studyStatusAnchor -New $studySettingsCard -Description 'Add a dedicated live settings card to the original Study page'
+
+
 $settingsTab = '<Button Style="{StaticResource TabButton}" Content="Settings" Tag="5" Click="Tab_Click"/>'
 Replace-ExactlyOnce -Path $xamlPath -Old $settingsTab -New ($settingsTab + '<Button Style="{StaticResource TabButton}" Content="Capture" Tag="7" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Launch" Tag="8" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Alerts" Tag="9" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Voice" Tag="10" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Timers" Tag="11" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Calendar" Tag="12" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Weather" Tag="13" Click="Tab_Click"/><Button Style="{StaticResource TabButton}" Content="Media" Tag="14" Click="Tab_Click"/>') -Description 'Screenshot, Quick Launcher, Alerts, Voice, Timers, Calendar and Weather tabs'
 Replace-ExactlyOnce -Path $xamlPath -Old '<Setter Property="Padding" Value="12,8"/>' -New '<Setter Property="Padding" Value="6,6"/>' -Description 'Fit compact navigation tabs including offline voice'
