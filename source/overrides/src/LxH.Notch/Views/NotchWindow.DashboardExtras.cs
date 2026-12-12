@@ -97,6 +97,7 @@ public partial class NotchWindow
                 StatusText.Text = "Local screen-time tracking paused";
             }
             UpdateScreenTimeDashboard();
+            RefreshRuntimePollingCadence();
         }
         catch (Exception ex)
         {
