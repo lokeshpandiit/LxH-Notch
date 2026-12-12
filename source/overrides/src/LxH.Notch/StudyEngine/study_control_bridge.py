@@ -16,12 +16,13 @@ class _StudyBridgeServer(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
-    def __init__(self, address, handler, *, token, app, actions, logger):
+    def __init__(self, address, handler, *, token, app, actions, logger, status_provider=None):
         super().__init__(address, handler)
         self.token = token
         self.app = app
         self.actions = dict(actions)
         self.logger = logger
+        self.status_provider = status_provider
 
 
 class _StudyBridgeHandler(BaseHTTPRequestHandler):
@@ -39,6 +40,34 @@ class _StudyBridgeHandler(BaseHTTPRequestHandler):
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
         self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path != "/status":
+            self._reply(404, {"ok": False, "error": "not_found"})
+            return
+
+        if self.client_address[0] not in ("127.0.0.1", "::1"):
+            self._reply(403, {"ok": False, "error": "loopback_only"})
+            return
+
+        supplied = self.headers.get("X-LxH-Token", "")
+        if not hmac.compare_digest(str(supplied), self.server.token):
+            self._reply(403, {"ok": False, "error": "unauthorized"})
+            return
+
+        provider = self.server.status_provider
+        if provider is None:
+            self._reply(503, {"ok": False, "error": "status_unavailable"})
+            return
+
+        try:
+            self._reply(200, {"ok": True, "status": provider()})
+        except Exception as exc:
+            try:
+                self.server.logger("NOTCH BRIDGE STATUS ERROR: " + repr(exc))
+            except Exception:
+                pass
+            self._reply(503, {"ok": False, "error": "status_unavailable"})
 
     def do_POST(self):
         if self.path != "/command":
@@ -91,7 +120,7 @@ class _StudyBridgeHandler(BaseHTTPRequestHandler):
             self._reply(503, {"ok": False, "error": "study_ui_unavailable"})
 
 
-def start_study_control_bridge(app, actions, logger):
+def start_study_control_bridge(app, actions, logger, status_provider=None):
     """Start a private loopback HTTP listener and atomically publish its token."""
     base_dir = os.path.dirname(os.path.abspath(__file__))
     metadata_path = os.path.join(base_dir, "notch_control_bridge.json")
@@ -103,6 +132,7 @@ def start_study_control_bridge(app, actions, logger):
         app=app,
         actions=actions,
         logger=logger,
+        status_provider=status_provider,
     )
     port = int(server.server_address[1])
 

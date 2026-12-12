@@ -114,6 +114,43 @@ if (-not $studyScriptContent.Contains('# LxH NOTCH STUDY CONTROL BRIDGE')) {
     $studyBridgeHook = @'
 # LxH NOTCH STUDY CONTROL BRIDGE
 # Additive integration only: every action calls the original Study Mode function.
+def _lxh_notch_status_snapshot():
+    try:
+        _now = datetime.now()
+        if exited_today():
+            _phase, _remaining = "STUDY ENDED", 0
+        elif quick_study_active and quick_study_end_time:
+            _phase = "QUICK STUDY"
+            _remaining = (quick_study_end_time - _now).total_seconds()
+        elif parent_break_running and parent_break_start_timestamp:
+            _phase = "PARENT BREAK"
+            _remaining = parent_break_left - (_now - parent_break_start_timestamp).total_seconds()
+        elif bool(globals().get("manual_pause", False)):
+            _phase = "PAUSED"
+            _remaining = globals().get("manual_pause_remaining", 0)
+        elif cfg.get("active_mode", "cyclic") == "schedule":
+            _slot, _remaining, _next = get_current_schedule_slot()
+            _phase = "SCHEDULE " + str(_slot.get("type", "FREE")).upper() if _slot else "FREE TIME"
+        elif is_break:
+            _phase = "STARTING BREAK" if current_duration == FIRST_BREAK else "BREAK"
+            _remaining = (end_time - _now).total_seconds() if end_time else 0
+        else:
+            _phase = "STUDY"
+            _remaining = study_seconds_left
+
+        return {
+            "phase": _phase,
+            "remaining_seconds": max(0, int(_remaining)),
+            "parent_break_left": max(0, int(parent_break_left)),
+            "is_break": bool(is_break),
+            "quick_study_active": bool(quick_study_active),
+            "manual_pause": bool(globals().get("manual_pause", False)),
+            "study_day": str(get_study_day()),
+        }
+    except Exception as _status_error:
+        _startup_log("NOTCH STATUS SNAPSHOT ERROR: " + repr(_status_error))
+        return {"phase": "STATUS UNAVAILABLE", "remaining_seconds": 0}
+
 try:
     from study_control_bridge import start_study_control_bridge
     start_study_control_bridge(app, {
@@ -127,7 +164,7 @@ try:
         'settings': open_settings,
         'reset_today': reset_today,
         'exit_today': tray_exit,
-    }, _startup_log)
+    }, _startup_log, _lxh_notch_status_snapshot)
 except Exception as _lxh_bridge_error:
     _startup_log('NOTCH CONTROL BRIDGE ERROR: ' + repr(_lxh_bridge_error))
 # END LxH NOTCH STUDY CONTROL BRIDGE
@@ -275,6 +312,12 @@ $studyControlsBlock = @'
                       <Button Content="Reset Today" Tag="reset_today" Click="StudyControl_Click" Margin="2"/>
                       <Button Content="Exit Today" Tag="exit_today" Click="StudyControl_Click" Margin="2"/>
                     </WrapPanel>
+                    <Border Background="#101B28" BorderBrush="#20364D" BorderThickness="1" CornerRadius="12" Padding="12" Margin="2,8,2,2">
+                      <StackPanel>
+                        <TextBlock x:Name="StudyLivePhaseText" Text="CONNECTING TO STUDY ENGINE" Foreground="#A8BFFF" FontSize="10" FontWeight="Bold"/>
+                        <TextBlock x:Name="StudyLiveRemainingText" Text="--:--:--" Foreground="#F5F6FA" FontSize="28" FontWeight="Bold" Margin="0,3,0,0"/>
+                      </StackPanel>
+                    </Border>
 '@ + $studyControlsMarker
 Replace-ExactlyOnce -Path $xamlPath -Old $studyControlsMarker -New $studyControlsBlock -Description 'Expose original Study tray controls inside the Notch'
 
@@ -333,8 +376,8 @@ Replace-ExactlyOnce -Path $windowCode -Old 'EyesEnabledCheck.IsChecked = _settin
 Replace-ExactlyOnce -Path $windowCode -Old '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true;' -New '_settings.EyesEnabled = EyesEnabledCheck.IsChecked == true; _settings.EyeTracking = EyeTrackingCheck.IsChecked == true; _settings.ClipboardTracking = ClipboardTrackingCheck.IsChecked == true; _settings.BatteryAlertsEnabled = BatteryAlertsCheck.IsChecked == true;' -Description 'Save battery alert setting'
 
 Replace-ExactlyOnce -Path $windowCode -Old 'NetworkText.Text = _stats.NetworkText;' -New 'NetworkText.Text = _stats.NetworkText; UpdateDashboardExtras();' -Description 'Refresh alerts and daily score with system stats'
-Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize new dashboard features'
-Replace-ExactlyOnce -Path $windowCode -Old '        _storage.Save(_settings); SaveFileShelf();' -New '        PrepareDashboardExtrasForClose();' + [Environment]::NewLine + '        _storage.Save(_settings); SaveFileShelf();' -Description 'Flush notes before closing'
+Replace-ExactlyOnce -Path $windowCode -Old '        InitializeNotchCustomization();' -New '        InitializeDashboardExtras();' + [Environment]::NewLine + '        StartStudyStatusPolling();' + [Environment]::NewLine + '        InitializeNotchCustomization();' -Description 'Initialize dashboard and live Study status'
+Replace-ExactlyOnce -Path $windowCode -Old '        _storage.Save(_settings); SaveFileShelf();' -New '        PrepareDashboardExtrasForClose();' + [Environment]::NewLine + '        StopStudyStatusPolling();' + [Environment]::NewLine + '        _storage.Save(_settings); SaveFileShelf();' -Description 'Flush notes and stop Study polling before closing'
 
 Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void SaveNotes_Click\(object sender, RoutedEventArgs e\)\s*\{.*?\n    \}' -Replacement @'
     private void SaveNotes_Click(object sender, RoutedEventArgs e) => SaveNotesNow();
