@@ -92,6 +92,14 @@ public partial class NotchWindow
             listBox.Background = surface;
             listBox.BorderBrush = borderBrush;
         }
+        else if (root is Control control)
+        {
+            // Keep non-container controls readable in both palettes. Do not
+            // overwrite their backgrounds, since sliders and pickers use
+            // template-specific track/surface brushes.
+            control.Foreground = primary;
+            control.BorderBrush = borderBrush;
+        }
         else if (root is Border border)
         {
             var currentBackground = (border.Background as SolidColorBrush)?.Color.ToString();
