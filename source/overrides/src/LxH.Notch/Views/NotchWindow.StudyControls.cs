@@ -26,7 +26,10 @@ public partial class NotchWindow
         _studyStatusPollingStarted = true;
         _studyStatusTimer.Tick += StudyStatusTimer_Tick;
         _studyStatusTimer.Start();
+        BuildStudySettingsControls();
+        _ = RefreshStudySettingsAsync();
         _ = RefreshStudyStatusAsync();
+        RefreshRuntimePollingCadence();
     }
 
     private void StopStudyStatusPolling()
