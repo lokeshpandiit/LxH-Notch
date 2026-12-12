@@ -82,6 +82,8 @@ jobs:
           if (-not $heightSlider -or $heightSlider.GetAttribute('Minimum') -ne '36' -or $heightSlider.GetAttribute('Maximum') -ne '70' -or $heightSlider.GetAttribute('Value') -ne '38') {
             throw 'Notch height slider defaults or limits changed unexpectedly.'
           }
+          $compactClock = $ui.SelectSingleNode("//*[local-name()='TextBlock' and @*[local-name()='Name']='ClockText']")
+          if (-not $compactClock -or $compactClock.GetAttribute('Visibility') -ne 'Collapsed') { throw 'Compact clock must begin hidden to prevent a startup flash when clock is off by default.' }
           $clockOption = $ui.SelectSingleNode("//*[local-name()='CheckBox' and @*[local-name()='Name']='ShowClockCheck']")
           if (-not $clockOption -or $clockOption.GetAttribute('Checked') -ne 'NotchCustomization_Changed' -or $clockOption.GetAttribute('Unchecked') -ne 'NotchCustomization_Changed') {
             throw 'Show/hide clock must persist changes immediately.'

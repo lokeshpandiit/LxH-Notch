@@ -37,6 +37,7 @@ public partial class NotchWindow
         _musicUiTimer.Tick += (_, _) => ApplyVisualizerLevels(Interlocked.Exchange(ref _latestSpectrumLevels, new float[16]));
         _mediaRefreshTimer.Start();
         Closed += (_, _) => { _mediaRefreshTimer.Stop(); _musicUiTimer.Stop(); _audioSpectrum?.Dispose(); };
+        IsVisibleChanged += (_, _) => UpdateAudioCaptureState();
         UpdateAudioCaptureState();
         _ = RefreshMediaSessionAsync();
     }
@@ -50,8 +51,8 @@ public partial class NotchWindow
 
     private void UpdateAudioCaptureState()
     {
-        var shouldCaptureAudio = _settings.MediaVisualizerEnabled || (_settings.MusicReactiveEyesEnabled && _isMusicPlaying);
-        var shouldRunUiTimer = shouldCaptureAudio || (_isMusicPlaying && _settings.AlwaysShowMusicIndicator);
+        var shouldCaptureAudio = IsVisible && (_settings.MediaVisualizerEnabled || (_settings.MusicReactiveEyesEnabled && _isMusicPlaying));
+        var shouldRunUiTimer = IsVisible && (shouldCaptureAudio || (_isMusicPlaying && _settings.AlwaysShowMusicIndicator));
 
         if (shouldRunUiTimer) _musicUiTimer.Start();
         else _musicUiTimer.Stop();
