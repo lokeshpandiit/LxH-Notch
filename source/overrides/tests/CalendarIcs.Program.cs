@@ -24,11 +24,29 @@ DTSTART:20261215T080000Z
 STATUS:CANCELLED
 SUMMARY:Cancelled
 END:VEVENT
+BEGIN:VEVENT
+UID:monthly@example.test
+DTSTART:20260131T090000
+RRULE:FREQ=MONTHLY;COUNT=3;BYMONTHDAY=-1
+SUMMARY:Month end
+END:VEVENT
+BEGIN:VEVENT
+UID:yearly@example.test
+DTSTART:20261212T100000
+RRULE:FREQ=YEARLY;COUNT=2;BYMONTH=12;BYMONTHDAY=12
+SUMMARY:Annual reminder
+END:VEVENT
+BEGIN:VEVENT
+UID:daily@example.test
+DTSTART:20261212T080000
+RRULE:FREQ=DAILY;COUNT=3
+SUMMARY:Daily routine
+END:VEVENT
 END:VCALENDAR
 """;
 
 var parsed = service.Parse(sample, "test-feed");
-Assert(parsed.Count == 4, "Cancelled events must be excluded and weekly recurrence instances expanded.");
+Assert(parsed.Count == 12, "Cancelled events must be excluded and daily/weekly/monthly/yearly recurrence instances expanded.");
 var timed = parsed.Single(item => item.ExternalUid == "study-1@example.test");
 Assert(timed.Title == "Study, timer", "Escaped commas must be decoded.");
 Assert(timed.StartAt.ToUniversalTime() == new DateTime(2026, 12, 13, 12, 0, 0, DateTimeKind.Utc),
@@ -43,6 +61,15 @@ Assert(weekly.Select(item => item.StartAt.Day).SequenceEqual(new[] { 13, 20, 27 
     "Weekly BYDAY expansion must preserve the scheduled weekday.");
 Assert(weekly.Select(item => item.ExternalUid).Distinct().Count() == 3,
     "Expanded calendar instances must receive unique identities.");
+var monthly = parsed.Where(item => item.ExternalUid.StartsWith("monthly@example.test", StringComparison.Ordinal)).OrderBy(item => item.StartAt).ToArray();
+Assert(monthly.Length == 3 && monthly.Select(item => item.StartAt.Day).SequenceEqual(new[] { 31, 28, 31 }),
+    "Monthly BYMONTHDAY=-1 must resolve to the final day of each month.");
+var yearly = parsed.Where(item => item.ExternalUid.StartsWith("yearly@example.test", StringComparison.Ordinal)).OrderBy(item => item.StartAt).ToArray();
+Assert(yearly.Length == 2 && yearly[1].StartAt.Year == 2027,
+    "Yearly recurrence must create the matching following-year occurrence.");
+var daily = parsed.Where(item => item.ExternalUid.StartsWith("daily@example.test", StringComparison.Ordinal)).OrderBy(item => item.StartAt).ToArray();
+Assert(daily.Length == 3 && daily.Select(item => item.StartAt.Day).SequenceEqual(new[] { 12, 13, 14 }),
+    "Daily COUNT must include DTSTART and the requested subsequent dates.");
 var allDay = parsed.Single(item => item.ExternalUid == "all-day@example.test");
 Assert(allDay.StartAt.Date == new DateTime(2026, 12, 14), "All-day values must preserve their calendar date.");
 
@@ -53,7 +80,7 @@ try
     var path = Path.Combine(root, "calendar.ics");
     service.ExportFile(path, parsed);
     var reimported = service.ImportFile(path);
-    Assert(reimported.Count == 4, "Exported expanded calendar must be importable again.");
+    Assert(reimported.Count == 12, "Exported expanded calendar must be importable again.");
     Assert(reimported.Any(item => item.Title == "Study, timer"), "Export/import must preserve event titles.");
 
     var limitRejected = false;
