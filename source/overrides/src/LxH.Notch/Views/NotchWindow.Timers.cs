@@ -31,18 +31,19 @@ public partial class NotchWindow
     {
         StopwatchValueText.Text = FormatTimerValue(_toolStopwatch.Elapsed);
 
-        if (!_countdownRunning) return;
-        _countdownRemaining = _countdownEnd - DateTimeOffset.Now;
-        if (_countdownRemaining <= TimeSpan.Zero)
+        if (_countdownRunning)
         {
-            _countdownRemaining = TimeSpan.Zero;
-            _countdownRunning = false;
-            _timerToolsTick.Stop();
-            CountdownToggleButton.Content = "Start";
-            TimerStatusText.Text = "Countdown finished";
-            _notificationCenter?.Add("Timer complete", "Your LxH countdown has finished.", "Info");
+            _countdownRemaining = _countdownEnd - DateTimeOffset.Now;
+            if (_countdownRemaining <= TimeSpan.Zero)
+            {
+                _countdownRemaining = TimeSpan.Zero;
+                _countdownRunning = false;
+                CountdownToggleButton.Content = "Start";
+                TimerStatusText.Text = "Countdown finished";
+                _notificationCenter?.Add("Timer complete", "Your LxH countdown has finished.", "Info");
+            }
+            UpdateCountdownDisplay();
         }
-        UpdateCountdownDisplay();
 
         if (_pomodoroRunning)
         {
@@ -58,6 +59,16 @@ public partial class NotchWindow
             }
             UpdatePomodoroDisplay();
         }
+
+        UpdateTimerTickState();
+    }
+
+    private void UpdateTimerTickState()
+    {
+        if (_toolStopwatch.IsRunning || _countdownRunning || _pomodoroRunning)
+            _timerToolsTick.Start();
+        else
+            _timerToolsTick.Stop();
     }
 
     private void UpdatePomodoroDisplay()
@@ -94,6 +105,7 @@ public partial class NotchWindow
             StopwatchToggleButton.Content = "Pause";
             TimerStatusText.Text = "Stopwatch running";
         }
+        UpdateTimerTickState();
         RefreshTimerTools();
     }
 
@@ -103,6 +115,7 @@ public partial class NotchWindow
         StopwatchValueText.Text = "00:00:00";
         StopwatchToggleButton.Content = "Start";
         TimerStatusText.Text = "Stopwatch reset";
+        UpdateTimerTickState();
     }
 
     private void PomodoroToggle_Click(object sender, RoutedEventArgs e)
@@ -112,7 +125,7 @@ public partial class NotchWindow
             _pomodoroRemaining = _pomodoroEnd - DateTimeOffset.Now;
             if (_pomodoroRemaining < TimeSpan.Zero) _pomodoroRemaining = TimeSpan.Zero;
             _pomodoroRunning = false;
-            if (!_toolStopwatch.IsRunning && !_countdownRunning) _timerToolsTick.Stop();
+            UpdateTimerTickState();
             TimerStatusText.Text = "Pomodoro paused";
             UpdatePomodoroDisplay();
             return;
@@ -135,7 +148,7 @@ public partial class NotchWindow
         _pomodoroRunning = false;
         _pomodoroStudyPhase = true;
         _pomodoroRemaining = TimeSpan.FromMinutes(25);
-        if (!_toolStopwatch.IsRunning && !_countdownRunning) _timerToolsTick.Stop();
+        UpdateTimerTickState();
         TimerStatusText.Text = "Pomodoro stopped";
         UpdatePomodoroDisplay();
     }
@@ -168,7 +181,7 @@ public partial class NotchWindow
     private void CountdownReset_Click(object sender, RoutedEventArgs e)
     {
         _countdownRunning = false;
-        _timerToolsTick.Stop();
+        UpdateTimerTickState();
         _countdownRemaining = GetCountdownDurationFromInput();
         CountdownToggleButton.Content = "Start";
         UpdateCountdownDisplay();
