@@ -169,7 +169,10 @@ class _StudyBridgeHandler(BaseHTTPRequestHandler):
             self._reply(503, {"ok": False, "error": "settings_unavailable"})
             return
         try:
-            settings = provider()
+            ok, settings = self._dispatch_to_tk(provider)
+            if not ok:
+                self._reply(503, {"ok": False, "error": "settings_unavailable", "message": str(settings)[:240]})
+                return
             if not isinstance(settings, dict):
                 raise TypeError("The Study settings provider must return a dictionary.")
             encoded = json.dumps(settings, ensure_ascii=False).encode("utf-8")
