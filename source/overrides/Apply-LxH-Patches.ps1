@@ -69,7 +69,8 @@ Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    public async Task
         cancellationToken.ThrowIfCancellationRequested();
         if (UsesExistingInstallation)
         {
-            progress?.Report("Existing Study installation detected; its config, timer state, tasks and startup settings remain untouched.");
+            progress?.Report("Preparing a safe Notch bridge for the existing Study installation…");
+            EnsureExistingInstallBridge(progress);
             return Task.CompletedTask;
         }
 
@@ -85,6 +86,140 @@ Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    public async Task
         return Task.CompletedTask;
     }
 '@ -Description 'Prepare Study Mode from embedded runtime without network downloads'
+
+Replace-ExactlyOnce -Path $studyService -Old 'using System.IO;' -New 'using System.IO;' + [Environment]::NewLine + 'using System.Linq;' -Description 'Use LINQ for bridge compatibility checks'
+
+$existingBridgeMethod = @'
+    private void EnsureExistingInstallBridge(IProgress<string>? progress)
+    {
+        var bundledRoot = _bundledDirectory;
+        var sourceBridge = Path.Combine(bundledRoot, "study_control_bridge.py");
+        if (!File.Exists(sourceBridge))
+            throw new FileNotFoundException("The embedded Study bridge helper is missing.", sourceBridge);
+
+        Directory.CreateDirectory(RootDirectory);
+        var targetBridge = Path.Combine(RootDirectory, "study_control_bridge.py");
+        if (!File.Exists(targetBridge))
+            File.Copy(sourceBridge, targetBridge, overwrite: false);
+
+        var scriptPath = Path.Combine(RootDirectory, "study_mode.pyw");
+        if (!File.Exists(scriptPath))
+            throw new FileNotFoundException("The existing Study Mode script could not be found. No timer or settings files were changed.", scriptPath);
+
+        var source = File.ReadAllText(scriptPath, Encoding.UTF8);
+        if (source.Contains("# LxH NOTCH STUDY CONTROL BRIDGE", StringComparison.Ordinal))
+        {
+            progress?.Report("The Notch bridge is already present. The running Study Mode process was not restarted.");
+            return;
+        }
+
+        var requiredMarkers = new[]
+        {
+            "app.mainloop()",
+            "def start_study_from_tray(",
+            "def quick_study_duration_dialog(",
+            "def show_tasks_window(",
+            "def show_edit_tasks(",
+            "def show_records(",
+            "def open_settings(",
+            "def reset_today(",
+            "def tray_exit(",
+            "def start_parent_break(",
+            "def stop_parent_break_hotkey(",
+            "def toggle_manual_pause(",
+            "def get_study_day(",
+            "def get_current_schedule_slot(",
+            "def exited_today("
+        };
+        var missing = requiredMarkers.Where(marker => !source.Contains(marker, StringComparison.Ordinal)).ToArray();
+        if (missing.Length > 0)
+            throw new InvalidOperationException(
+                "This installed Study Mode version is different from the supported bridge interface. No source or state files were modified. Missing: "
+                + string.Join(", ", missing));
+
+        const string mainLoop = "app.mainloop()";
+        var mainLoopIndex = source.LastIndexOf(mainLoop, StringComparison.Ordinal);
+        if (mainLoopIndex < 0 || source.IndexOf(mainLoop, StringComparison.Ordinal) != mainLoopIndex)
+            throw new InvalidOperationException("Could not identify one safe Study Mode startup point. The original script was left unchanged.");
+
+        var backupPath = scriptPath + ".lxh-notch-original.bak";
+        if (!File.Exists(backupPath))
+        {
+            File.Copy(scriptPath, backupPath, overwrite: false);
+            progress?.Report("Original Study script backup created.");
+        }
+
+        var bridgeHook = """
+# LxH NOTCH STUDY CONTROL BRIDGE
+# Additive bridge only. Original timer, tasks, blocking and shortcuts remain in their existing functions.
+def _lxh_notch_status_snapshot():
+    try:
+        _now = datetime.now()
+        if exited_today():
+            _phase, _remaining = "STUDY ENDED", 0
+        elif quick_study_active and quick_study_end_time:
+            _phase = "QUICK STUDY"
+            _remaining = (quick_study_end_time - _now).total_seconds()
+        elif parent_break_running and parent_break_start_timestamp:
+            _phase = "PARENT BREAK"
+            _remaining = parent_break_left - (_now - parent_break_start_timestamp).total_seconds()
+        elif bool(globals().get("manual_pause", False)):
+            _phase = "PAUSED"
+            _remaining = globals().get("manual_pause_remaining", 0)
+        elif cfg.get("active_mode", "cyclic") == "schedule":
+            _slot, _remaining, _next = get_current_schedule_slot()
+            _phase = "SCHEDULE " + str(_slot.get("type", "FREE")).upper() if _slot else "FREE TIME"
+        elif is_break:
+            _phase = "STARTING BREAK" if current_duration == FIRST_BREAK else "BREAK"
+            _remaining = (end_time - _now).total_seconds() if end_time else 0
+        else:
+            _phase = "STUDY"
+            _remaining = study_seconds_left
+
+        return {
+            "phase": _phase,
+            "remaining_seconds": max(0, int(_remaining)),
+            "parent_break_left": max(0, int(parent_break_left)),
+            "is_break": bool(is_break),
+            "quick_study_active": bool(quick_study_active),
+            "manual_pause": bool(globals().get("manual_pause", False)),
+            "study_day": str(get_study_day()),
+        }
+    except Exception as _status_error:
+        _startup_log("NOTCH STATUS SNAPSHOT ERROR: " + repr(_status_error))
+        return {"phase": "STATUS UNAVAILABLE", "remaining_seconds": 0}
+
+try:
+    from study_control_bridge import start_study_control_bridge
+    start_study_control_bridge(app, {
+        'start_study': start_study_from_tray,
+        'quick_study': lambda: quick_study_duration_dialog(app),
+        'show_timer': show_window,
+        'hide_timer': hide_window,
+        'today_tasks': show_tasks_window,
+        'edit_tasks': show_edit_tasks,
+        'study_records': show_records,
+        'settings': open_settings,
+        'reset_today': reset_today,
+        'exit_today': tray_exit,
+        'skip_starting_break': skip_starting_break,
+        'start_parent_break': start_parent_break,
+        'end_parent_break': stop_parent_break_hotkey,
+        'pause_resume': toggle_manual_pause,
+    }, _startup_log, _lxh_notch_status_snapshot)
+except Exception as _lxh_bridge_error:
+    _startup_log('NOTCH CONTROL BRIDGE ERROR: ' + repr(_lxh_bridge_error))
+# END LxH NOTCH STUDY CONTROL BRIDGE
+""";
+
+        var updated = source.Insert(mainLoopIndex, bridgeHook + Environment.NewLine + Environment.NewLine);
+        File.WriteAllText(scriptPath, updated, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false));
+        progress?.Report("Notch controls enabled for the existing Study installation. Its current running process was left untouched; the bridge activates on the next normal Study Mode launch. Original config, timer state, tasks and records remain in place.");
+    }
+
+'@
+Replace-ExactlyOnce -Path $studyService -Old '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)' -New ($existingBridgeMethod + '    public Task PrepareAsync(IProgress<string>? progress = null, CancellationToken cancellationToken = default)') -Description 'Add safe backup-first bridge activation for existing Study installations'
+
 
 Replace-RegexExactlyOnce -Path $studyService -Pattern '(?s)    private void CopyMissingEngineFiles\(\)\s*\{.*?\n    \}' -Replacement @'
     private void CopyMissingEngineFiles()
@@ -237,6 +372,37 @@ except Exception as _lxh_bridge_error:
     Replace-ExactlyOnce -Path $studyScriptPath -Old 'app.mainloop()' -New ($studyBridgeHook + [Environment]::NewLine + 'app.mainloop()') -Description 'Study tray command bridge hook'
 }
 
+
+# Enable the one-time safe bridge step for existing Study installations.
+$windowCode = Join-Path $project 'Views/NotchWindow.xaml.cs'
+Replace-RegexExactlyOnce -Path $windowCode -Pattern '(?s)    private void InitializeStudyPanel\\(\\)\\s*\\{.*?\\n    \\}' -Replacement @'
+    private void InitializeStudyPanel()
+    {
+        StudyLocationText.Text = $"Engine folder: {_studyMode.RootDirectory}";
+        StudyStartupCheck.IsEnabled = _studyMode.CanManageStartup;
+        StudyStartupCheck.IsChecked = _studyMode.IsStartupEnabled;
+        if (_studyMode.UsesExistingInstallation)
+        {
+            StudySetupButton.Content = "Enable Notch Controls";
+            StudySetupButton.IsEnabled = true;
+            StudyLaunchButton.IsEnabled = true;
+            StudyStatusText.Text = "Existing Study Mode detected. Enabling Notch Controls creates a backup and adds only the local bridge. The running process is not restarted.";
+        }
+        else
+        {
+            StudySetupButton.Content = "Prepare Study";
+            StudySetupButton.IsEnabled = true;
+            StudyLaunchButton.IsEnabled = _studyMode.IsPrepared;
+            StudyStatusText.Text = _studyMode.IsPrepared
+                ? "Study Engine is bundled and ready to launch offline."
+                : "First-time setup: the embedded Python runtime and Study packages will be extracted locally.";
+        }
+    }
+'@ -Description 'Allow safe Notch bridge activation on an existing Study installation'
+
+Replace-ExactlyOnce -Path $windowCode -Old '            StudyStatusText.Text = "Study Mode is ready. Its original engine files and logic are kept separate from the Notch.";'
+ -New '            StudyStatusText.Text = _studyMode.UsesExistingInstallation ? "Notch bridge prepared. Existing Study process left untouched; it activates next time Study Mode is started normally." : "Study Mode is ready with its embedded offline runtime.";'
+ -Description 'Report existing bridge activation state correctly'
 
 # Keep the generated integrated-source artifact's documentation in sync with the repository.
 $docs = Join-Path $PSScriptRoot 'docs'
