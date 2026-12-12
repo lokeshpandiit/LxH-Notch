@@ -143,6 +143,19 @@ jobs:
           foreach ($required in @('PickEyeColor_Click','PickEyeGlowColor_Click','SaveSettingsFromUi();')) {
             if (-not $eyeHandlers.Contains($required)) { throw "Eye colour picker event or persistence handler is missing: $required" }
           }
+          $appXamlPath = Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/App.xaml'
+          [xml]$appUi = Get-Content -LiteralPath $appXamlPath -Raw
+          if ($appUi.DocumentElement.HasAttribute('StartupUri')) { throw 'App.xaml must use guarded explicit startup, not unhandled StartupUri auto-creation.' }
+          $appStartup = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/App.xaml.cs') -Raw
+          foreach ($required in @('DispatcherUnhandledException +=','AppDomain.CurrentDomain.UnhandledException +=','TaskScheduler.UnobservedTaskException +=','new NotchWindow()','window.Show()','startup.log','FATAL STARTUP ERROR')) {
+            if (-not $appStartup.Contains($required)) { throw "Startup diagnostics or guarded window creation are missing: $required" }
+          }
+          $browserAutoHide = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.BrowserAutoHide.cs') -Raw
+          foreach ($required in @('private bool _browserAutoHideArmed;','var initialForeground = GetForegroundProcessName();','if (!_browserAutoHideArmed)','_browserAutoHideArmed = true;','private static bool IsBrowserProcess(string? processName)')) {
+            if (-not $browserAutoHide.Contains($required)) { throw "Startup-safe browser auto-hide logic is missing: $required" }
+          }
+          if (-not $browserAutoHide.Contains('if (IsBrowserProcess(foreground)) return;')) { throw 'The Notch must remain visible when launched while a browser is already foregrounded.' }
+          Write-Output 'Startup exception logging, explicit guarded Notch creation and first-launch browser auto-hide protection validated.'
           Write-Output 'Compact Notch XML, all tabs, startup settings, animated expansion, resize, centring, clock, theme, drag, DPI manifest and display-change recovery validated.'
 
       - name: Build embedded Study Engine and offline Python runtime
