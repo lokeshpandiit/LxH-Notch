@@ -20,6 +20,9 @@ public partial class NotchWindow
     private StudySettingsSnapshot? _studySettingsSnapshot;
     private bool _studySettingsBuilt;
     private bool _studySettingsLoading;
+    private bool _studySettingsDirty;
+    private bool _studySettingsRefreshInFlight;
+    private DateTime _lastStudySettingsSyncAt = DateTime.MinValue;
 
     private static readonly (string Key, string Title)[] StudyListSettingGroups =
     [
@@ -51,6 +54,7 @@ public partial class NotchWindow
         var buttons = new StackPanel { Orientation = Orientation.Horizontal };
         _studySettingsRefreshButton = CreateStudyActionButton("Reload", StudySettingsRefresh_Click);
         _studySettingsApplyButton = CreateStudyActionButton("Apply changes", StudySettingsApply_Click);
+        _studySettingsApplyButton.IsEnabled = false;
         buttons.Children.Add(_studySettingsRefreshButton);
         buttons.Children.Add(_studySettingsApplyButton);
         DockPanel.SetDock(buttons, Dock.Right);
@@ -112,6 +116,7 @@ public partial class NotchWindow
                 FontSize = 10,
                 Margin = new Thickness(0, 4, 0, 6)
             };
+            _studyScheduleEditor.TextChanged += (_, _) => MarkStudySettingsDirty();
             panel.Children.Add(_studyScheduleEditor);
         });
 
@@ -186,6 +191,7 @@ public partial class NotchWindow
     {
         var combo = new ComboBox { MinWidth = 150, Height = 27, FontSize = 10 };
         foreach (var choice in choices) combo.Items.Add(choice);
+        combo.SelectionChanged += (_, _) => MarkStudySettingsDirty();
         return combo;
     }
 
@@ -216,6 +222,7 @@ public partial class NotchWindow
         };
         input.Tag = duration ? "duration" : "text";
         _studySettingEditors[key] = input;
+        input.TextChanged += (_, _) => MarkStudySettingsDirty();
         Grid.SetColumn(input, 1);
         row.Children.Add(input);
         parent.Children.Add(row);
@@ -235,6 +242,7 @@ public partial class NotchWindow
             Margin = new Thickness(0, 3, 0, 7)
         };
         _studyListEditors[key] = input;
+        input.TextChanged += (_, _) => MarkStudySettingsDirty();
         parent.Children.Add(input);
     }
 
@@ -333,14 +341,47 @@ public partial class NotchWindow
             }
         }
         finally { _studySettingsLoading = false; }
+        _studySettingsDirty = false;
+        if (_studySettingsApplyButton is not null) _studySettingsApplyButton.IsEnabled = false;
     }
 
-    private async void StudySettingsRefresh_Click(object sender, RoutedEventArgs e) =>
-        await RefreshStudySettingsAsync();
-
-    private async Task RefreshStudySettingsAsync()
+    private void MarkStudySettingsDirty()
     {
-        if (_studyBridgeDisposed || _studySettingsStatus is null) return;
+        if (_studySettingsLoading || _studyBridgeDisposed) return;
+        _studySettingsDirty = true;
+        if (_studySettingsApplyButton is not null)
+            _studySettingsApplyButton.IsEnabled = _studySettingsSnapshot is not null;
+        if (_studySettingsStatus is not null && !_studySettingsRefreshInFlight)
+            _studySettingsStatus.Text = "Unsaved edits · Apply changes sends validated values to the original Study engine.";
+    }
+
+    private async void StudySettingsRefresh_Click(object sender, RoutedEventArgs e)
+    {
+        var discardUnsaved = false;
+        if (_studySettingsDirty)
+        {
+            var choice = MessageBox.Show(
+                this,
+                "You have unsaved Study settings changes. Discard them and reload values from the running Study engine?",
+                "Reload Study settings",
+                MessageBoxButton.YesNo,
+                MessageBoxImage.Warning);
+            if (choice != MessageBoxResult.Yes) return;
+            discardUnsaved = true;
+        }
+        await RefreshStudySettingsAsync(allowDiscard: discardUnsaved);
+    }
+
+    private async Task RefreshStudySettingsAsync(bool allowDiscard = false)
+    {
+        if (_studyBridgeDisposed || _studySettingsStatus is null || _studySettingsRefreshInFlight) return;
+        if (_studySettingsDirty && !allowDiscard)
+        {
+            _studySettingsStatus.Text = "Unsaved edits are protected. Apply changes or use Reload to discard them before syncing.";
+            return;
+        }
+
+        _studySettingsRefreshInFlight = true;
         if (_studySettingsRefreshButton is not null) _studySettingsRefreshButton.IsEnabled = false;
         _studySettingsStatus.Text = "Reading settings from the original Study process…";
         try
@@ -349,13 +390,15 @@ public partial class NotchWindow
             if (_studyBridgeDisposed) return;
             if (snapshot is null)
             {
-                _studySettingsSnapshot = null;
-                _studySettingsStatus.Text =
-                    "Live settings are unavailable. Prepare/enable the Notch bridge, then close and normally relaunch Study Mode to activate settings protocol v2.";
+                _studySettingsStatus.Text = _studySettingsSnapshot is null
+                    ? "Live settings are unavailable. Enable the Notch bridge and normally relaunch Study Mode to activate settings protocol v2."
+                    : "Study engine is disconnected. Showing the last received settings; local edits have not been changed.";
                 return;
             }
+
             PopulateStudySettings(snapshot);
-            _studySettingsStatus.Text = "Connected · settings read from the original Study process. Passwords and personal task data are not exposed.";
+            _lastStudySettingsSyncAt = DateTime.UtcNow;
+            _studySettingsStatus.Text = "Connected · live settings synced from the original Study process. Passwords and personal task data are not exposed.";
         }
         catch (OperationCanceledException) when (_studyBridgeLifetime.IsCancellationRequested) { }
         catch (Exception ex)
@@ -364,6 +407,7 @@ public partial class NotchWindow
         }
         finally
         {
+            _studySettingsRefreshInFlight = false;
             if (!_studyBridgeDisposed && _studySettingsRefreshButton is not null)
                 _studySettingsRefreshButton.IsEnabled = true;
         }
@@ -375,6 +419,11 @@ public partial class NotchWindow
     private async Task ApplyStudySettingsAsync()
     {
         if (_studyBridgeDisposed || _studySettingsSnapshot is null || _studySettingsStatus is null) return;
+        if (!_studySettingsDirty)
+        {
+            _studySettingsStatus.Text = "No unsaved Study settings changes.";
+            return;
+        }
         if (_studySettingsApplyButton is not null) _studySettingsApplyButton.IsEnabled = false;
         _studySettingsStatus.Text = "Validating and applying changes in the original Study process…";
         try
@@ -416,7 +465,7 @@ public partial class NotchWindow
                     .Split('\n', StringSplitOptions.RemoveEmptyEntries)
                     .Select(value => value.Trim())
                     .Where(value => value.Length > 0)
-                    .ToArray();         .ToArray();
+                    .ToArray();
 
             if (_studyScheduleEditor is not null)
             {
@@ -454,7 +503,7 @@ public partial class NotchWindow
         finally
         {
             if (!_studyBridgeDisposed && _studySettingsApplyButton is not null)
-                _studySettingsApplyButton.IsEnabled = true;
+                _studySettingsApplyButton.IsEnabled = _studySettingsDirty && _studySettingsSnapshot is not null;
         }
     }
 
