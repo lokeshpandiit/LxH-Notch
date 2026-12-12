@@ -107,7 +107,11 @@ jobs:
             if (-not $customizationSource.Contains($requiredLogic)) { throw "Required live Notch customization logic is missing: $requiredLogic" }
           }
           $windowCode = Get-Content -LiteralPath (Join-Path $env:SOURCE_ROOT 'LxH-Notch/src/LxH.Notch/Views/NotchWindow.xaml.cs') -Raw
-          if (-not $windowCode.Contains('InitializeNotchCustomization();')) { throw 'Saved Notch size and clock settings must be initialized on window load.' }
+          $startupMatch = [regex]::Match($windowCode, '(?s)private void Window_Loaded\(object sender, RoutedEventArgs e\)\s*\{(.*?)\n    \}')
+          if (-not $startupMatch.Success) { throw 'Window_Loaded startup method could not be found.' }
+          foreach ($startupCall in @('InitializeNotchCustomization();','InitializeDashboardExtras();','StartStudyStatusPolling();','InitializeClipboardControls();')) {
+            if (-not $startupMatch.Groups[1].Value.Contains($startupCall)) { throw "Required Notch startup call is missing: $startupCall" }
+          }
           if (-not $windowCode.Contains('Left = Math.Clamp(savedLeft, virtualLeft, virtualLeft + virtualWidth - Width);') -or -not $windowCode.Contains('Top = Math.Clamp(_settings.NotchTop, virtualTop, virtualTop + virtualHeight - Height);')) {
             throw 'Saved Notch position must be clamped to the visible virtual desktop on startup.'
           }
