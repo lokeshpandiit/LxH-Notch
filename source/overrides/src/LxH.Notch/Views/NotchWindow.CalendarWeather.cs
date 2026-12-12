@@ -13,7 +13,9 @@ public partial class NotchWindow
     private readonly DispatcherTimer _calendarReminderTimer = new() { Interval = TimeSpan.FromSeconds(30) };
     private readonly DispatcherTimer _weatherRefreshTimer = new() { Interval = TimeSpan.FromMinutes(30) };
     private readonly OpenMeteoWeatherService _weatherService = new();
+    private CancellationTokenSource? _weatherRequestCancellation;
     private bool _weatherRequestRunning;
+    private bool _calendarWindowClosed;
 
     private void InitializeCalendar()
     {
@@ -26,8 +28,10 @@ public partial class NotchWindow
 
         Closed += (_, _) =>
         {
+            _calendarWindowClosed = true;
             _calendarReminderTimer.Stop();
             _weatherRefreshTimer.Stop();
+            _weatherRequestCancellation?.Cancel();
         };
         CheckCalendarReminders();
     }
@@ -133,15 +137,22 @@ public partial class NotchWindow
         _weatherRequestRunning = true;
         WeatherRefreshButton.IsEnabled = false;
         WeatherStatusText.Text = "Getting current weather…";
+        CancellationTokenSource? requestCancellation = null;
         try
         {
+            requestCancellation = new CancellationTokenSource(TimeSpan.FromSeconds(15));
+            _weatherRequestCancellation = requestCancellation;
+            var current = await _weatherService.GetCurrentAsync(location, requestCancellation.Token);
+            if (_calendarWindowClosed) return;
+
+            // Persist a new city only after the lookup succeeds, so a typo or
+            // temporary network failure does not replace the last working location.
             if (saveLocation && !string.Equals(_settings.WeatherLocation, location, StringComparison.Ordinal))
             {
                 _settings.WeatherLocation = location;
                 _storage.Save(_settings);
             }
 
-            var current = await _weatherService.GetCurrentAsync(location);
             WeatherPlaceText.Text = current.Location;
             WeatherTemperatureText.Text = $"{current.TemperatureC:0.#}°C";
             WeatherConditionText.Text = current.Condition;
@@ -153,20 +164,25 @@ public partial class NotchWindow
         }
         catch (OperationCanceledException)
         {
-            WeatherStatusText.Text = "Weather request cancelled.";
+            if (!_calendarWindowClosed) WeatherStatusText.Text = "Weather request cancelled.";
         }
         catch (HttpRequestException ex)
         {
-            WeatherStatusText.Text = "Weather needs an internet connection · " + ex.Message;
+            if (!_calendarWindowClosed)
+                WeatherStatusText.Text = "Weather needs an internet connection · " + ex.Message;
         }
         catch (Exception ex)
         {
-            WeatherStatusText.Text = "Could not load weather · " + ex.Message;
+            if (!_calendarWindowClosed)
+                WeatherStatusText.Text = "Could not load weather · " + ex.Message;
         }
         finally
         {
+            if (ReferenceEquals(_weatherRequestCancellation, requestCancellation))
+                _weatherRequestCancellation = null;
+            requestCancellation?.Dispose();
             _weatherRequestRunning = false;
-            WeatherRefreshButton.IsEnabled = true;
+            if (!_calendarWindowClosed) WeatherRefreshButton.IsEnabled = true;
         }
     }
 }
