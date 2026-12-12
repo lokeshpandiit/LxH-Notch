@@ -6,6 +6,8 @@ public sealed class AppSettings
     public bool EyesEnabled { get; set; } = true;
     public string EyeShape { get; set; } = "Vertical";
     public string EyeColor { get; set; } = "Theme";
+    public string CustomEyeColor { get; set; } = "#A8BFFF";
+    public string CustomEyeGlowColor { get; set; } = "#A8BFFF";
     public double EyeSize { get; set; } = 14;
     public double EyeSpacing { get; set; } = 13;
     public double EyeGlow { get; set; } = 12;
