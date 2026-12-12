@@ -26,11 +26,13 @@
 ## Part 3 — Productivity & System
 
 - [x] CPU/RAM/Battery/Network cards
-- [x] Optional local screen-time tracking
-- [x] Battery alerts
-- [x] Stopwatch, countdown and Pomodoro
-- [x] Local Calendar events and reminders
-- [x] Current weather by city (internet required)
+- [x] Daily Productivity Score from original Study Mode records and task completion
+- [x] Optional local screen-time tracking with persisted opt-in setting, dashboard summary, pause/resume and clear-history action (30-day local retention)
+- [x] Smart battery alerts
+- [x] Stopwatch, countdown and 25/5 Pomodoro
+- [x] Local Calendar events and five-minute reminders
+- [x] Current weather by city (internet required), with cancellable requests and successful-location persistence
+- [ ] Target-PC manual verification: screen-time consent and clear, battery thresholds, timer completion notifications, calendar reminders, weather offline/close behaviour, and CPU/RAM/battery/network refresh
 
 ## Part 4 — Media & Voice
 
