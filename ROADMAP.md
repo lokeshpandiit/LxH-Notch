@@ -62,6 +62,21 @@
 - [ ] Verify notification-area Show/Hide/Exit behaviour after first launch and after restart
 - [ ] If the app still fails on the target laptop, use the startup log to identify the exact failing component before changing other features
 
+## Part 7 — Clipboard & Screenshot Reliability
+
+- [x] Read text and image formats independently so mixed text+image clipboard payloads are not silently reduced to one format
+- [x] Support standard bitmap, DIB and registered PNG clipboard representations with a WPF image fallback
+- [x] Verify the clipboard sequence before and after delayed rendering; retry busy or changing clipboard snapshots
+- [x] Enforce STA clipboard access and retry copying saved items/screenshots while Windows clipboard is busy
+- [x] Save clipboard images and screenshots through temporary files before atomic final placement
+- [x] Retry failed clipboard-history persistence and defer owned-image cleanup until the updated history is saved
+- [x] Validate screenshot bounds and cap capture dimensions to avoid unbounded allocations
+- [x] Use physical cursor coordinates for region selection and validate the resulting rectangle against the virtual desktop
+- [x] Add capture diagnostics under `%LocalAppData%\\LxH Notch\\Logs\\capture.log` and clipboard diagnostics beside local history
+- [ ] Manually verify text-only, image-only and mixed clipboard sources including delayed-rendering apps
+- [ ] Verify repeated text does not flood history, copy-back works for both text and images, Clear removes saved images after persistence, and clipboard-busy retry recovers
+- [ ] Verify full-screen and region screenshots on each monitor, including negative virtual-screen origins, mixed-DPI layouts, Save PNG, Copy and reopening the saved image
+
 ## Release gate
 
 Part 1's implementation is complete in the working branch. Stable release remains gated on target-PC manual checks and Study Mode end-to-end compatibility tests. CI success proves build/package and smoke-test success; it does not prove interactive behaviour on every Windows display or device.
