@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using LxH.Notch.Models;
 
 namespace LxH.Notch.Models
 {
